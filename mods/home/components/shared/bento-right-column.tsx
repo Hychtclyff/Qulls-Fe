@@ -25,6 +25,7 @@ import type {
 } from '../../hooks/use-summary';
 import type { BentoSection } from './bento-center-column';
 import { ThemeToggleButton } from '../ui/theme-toggle-button';
+import { getGithubOgImageUrl } from '@/lib/github-thumbnail';
 
 interface BentoRightColumnProps {
   onSelectSection: (section: BentoSection) => void;
@@ -129,6 +130,11 @@ export const BentoRightColumn = ({
             filteredProjects.map((project) => {
               const title = isEn ? project.titleEn : project.titleId;
               const desc = (isEn ? project.descEn : project.descId) || '';
+              const previewImage =
+                project.imageUrl ||
+                getGithubOgImageUrl(
+                  project.repositories?.[0]?.repoUrl ?? project.repoUrl,
+                );
 
               return (
                 <motion.button
@@ -141,9 +147,9 @@ export const BentoRightColumn = ({
                 >
                   {/* Preview Image Header */}
                   <div className="relative h-28 w-full overflow-hidden border-b border-slate-100 bg-gradient-to-br from-slate-100 via-blue-50/50 to-indigo-50/60 dark:border-slate-800 dark:from-slate-900 dark:via-slate-900 dark:to-indigo-950/60">
-                    {project.imageUrl ? (
+                    {previewImage ? (
                       <Image
-                        src={project.imageUrl}
+                        src={previewImage}
                         alt={title}
                         fill
                         sizes="(max-width: 1024px) 100vw, 360px"
@@ -252,7 +258,7 @@ export const BentoRightColumn = ({
         <button
           type="button"
           onClick={() => onSelectSection('pencapaian')}
-          className="group flex flex-1 flex-col justify-between gap-2.5 rounded-[24px] border border-slate-200/80 bg-white/95 p-3.5 text-left shadow-sm transition hover:border-blue-300 hover:shadow-md dark:border-slate-800 dark:bg-slate-900/95 dark:hover:border-blue-500/60"
+          className="group flex min-w-0 flex-1 flex-col justify-between gap-2.5 rounded-[24px] border border-slate-200/80 bg-white/95 p-3.5 text-left shadow-sm transition hover:border-blue-300 hover:shadow-md dark:border-slate-800 dark:bg-slate-900/95 dark:hover:border-blue-500/60"
         >
           <div className="flex items-center justify-between">
             <span className="font-mono text-[11px] font-semibold text-slate-600 dark:text-slate-300">
@@ -303,7 +309,7 @@ export const BentoRightColumn = ({
         </button>
 
         {/* Vertical Mini Utility Dock: Theme, Language & Admin */}
-        <div className="flex flex-col items-center justify-center gap-1.5 rounded-[24px] border border-slate-200/80 bg-white/95 p-2 shadow-sm dark:border-slate-800 dark:bg-slate-900/95">
+        <div className="flex shrink-0 flex-col items-center justify-center gap-1.5 rounded-[24px] border border-slate-200/80 bg-white/95 p-2 shadow-sm dark:border-slate-800 dark:bg-slate-900/95">
           <ThemeToggleButton label={isEn ? 'Toggle theme' : 'Ganti tema'} />
           <button
             type="button"

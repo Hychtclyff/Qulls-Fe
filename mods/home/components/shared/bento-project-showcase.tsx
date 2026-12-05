@@ -19,6 +19,7 @@ import { ArticleRenderer } from '@/common/components/public/ArticleRenderer';
 import type { SummaryProject } from '../../hooks/use-summary';
 import type { BentoSection } from './bento-center-column';
 import { ThemeToggleButton } from '../ui/theme-toggle-button';
+import { getGithubOgImageUrl } from '@/lib/github-thumbnail';
 
 interface BentoProjectShowcaseProps {
   projects: SummaryProject[];
@@ -45,17 +46,6 @@ export const BentoProjectShowcase = ({
   }>({ projectId: -1, index: 0 });
   const [lightboxImage, setLightboxImage] = useState<string | null>(null);
 
-  const galleryList = activeProject
-    ? Array.from(
-        new Set(
-          [
-            ...(activeProject.galleryImages ?? []),
-            activeProject.imageUrl,
-          ].filter((u): u is string => Boolean(u)),
-        ),
-      ).slice(0, 3)
-    : [];
-
   const projectRepos = activeProject
     ? activeProject.repositories && activeProject.repositories.length > 0
       ? activeProject.repositories
@@ -80,6 +70,27 @@ export const BentoProjectShowcase = ({
       ? Math.min(repoTabState.index, Math.max(0, projectRepos.length - 1))
       : 0;
   const activeRepo = projectRepos[activeRepoIndex] ?? null;
+
+  const rawGalleryList = activeProject
+    ? Array.from(
+        new Set(
+          [
+            ...(activeProject.galleryImages ?? []),
+            activeProject.imageUrl,
+          ].filter((u): u is string => Boolean(u)),
+        ),
+      ).slice(0, 3)
+    : [];
+
+  const fallbackGithubImage = getGithubOgImageUrl(
+    activeRepo?.repoUrl ?? activeProject?.repoUrl,
+  );
+  const galleryList =
+    rawGalleryList.length > 0
+      ? rawGalleryList
+      : fallbackGithubImage
+        ? [fallbackGithubImage]
+        : [];
 
   return (
     <motion.div

@@ -7,6 +7,7 @@ import { TechCard } from '../ui/tech-card';
 import { Badge } from '@/common/components/public/ui/badge';
 import { Button } from '@/common/components/public/ui/button';
 import type { SummaryProject } from '../../hooks/use-summary';
+import { getGithubOgImageUrl } from '@/lib/github-thumbnail';
 
 interface ProjectsProps {
   projects: SummaryProject[];
@@ -49,6 +50,8 @@ export const Projects = ({
             const title = isEn ? project.titleEn : project.titleId;
             const description = (isEn ? project.descEn : project.descId) ?? '';
             const targetUrl = project.demoUrl || project.repoUrl;
+            const coverImage =
+              project.imageUrl || getGithubOgImageUrl(project.repoUrl);
 
             return (
               <TechCard
@@ -58,10 +61,10 @@ export const Projects = ({
               >
                 <div className="flex h-full flex-col md:flex-row">
                   <div className="group relative h-56 w-full overflow-hidden bg-slate-100 md:h-auto md:w-5/12">
-                    {project.imageUrl ? (
+                    {coverImage ? (
                       <Image
                         fill
-                        src={project.imageUrl}
+                        src={coverImage}
                         alt={title}
                         sizes="(max-width: 768px) 100vw, 50vw"
                         className="object-cover transition-transform duration-700 group-hover:scale-105"
