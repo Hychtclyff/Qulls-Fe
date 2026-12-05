@@ -138,58 +138,12 @@ export const BentoProjectShowcase = ({
       {activeProject ? (
         <div className="grid min-h-0 flex-1 grid-cols-1 items-stretch gap-5 lg:grid-cols-12">
           <div className="flex flex-col gap-2.5 lg:col-span-4 lg:h-full lg:min-h-0">
-            {galleryList.length >= 3 ? (
-              <div className="grid h-56 grid-cols-2 grid-rows-2 gap-2 lg:h-full lg:min-h-[240px]">
-                <button
-                  type="button"
-                  onClick={() => setLightboxImage(galleryList[0])}
-                  className="group relative col-span-2 overflow-hidden rounded-[20px] border border-slate-200 bg-slate-100 text-left dark:border-slate-800 dark:bg-slate-950"
-                >
-                  <Image
-                    src={galleryList[0]}
-                    alt={`${isEn ? activeProject.titleEn : activeProject.titleId} preview 1`}
-                    fill
-                    sizes="(max-width: 1024px) 100vw, 35vw"
-                    className="object-cover transition-transform duration-500 group-hover:scale-105"
-                  />
-                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-900/70 via-transparent to-transparent" />
-                  <div className="absolute inset-x-3 bottom-2.5 flex items-center justify-between text-white">
-                    <div className="flex items-center gap-2.5 font-mono text-[11px]">
-                      <span className="flex items-center gap-1">
-                        <Star size={11} className="text-amber-400" />
-                        {activeRepo?.stars ?? activeProject.githubStars}
-                      </span>
-                      <span className="flex items-center gap-1">
-                        <GitFork size={11} className="text-blue-300" />
-                        {activeRepo?.forks ?? activeProject.githubForks}
-                      </span>
-                    </div>
-                    {(activeRepo?.language ?? activeProject.githubLanguage) && (
-                      <span className="rounded-full border border-white/20 bg-black/40 px-2 py-0.5 font-mono text-[10px]">
-                        {activeRepo?.language ?? activeProject.githubLanguage}
-                      </span>
-                    )}
-                  </div>
-                </button>
-                {galleryList.slice(1, 3).map((imgUrl, idx) => (
-                  <button
-                    key={`${imgUrl}-${idx}`}
-                    type="button"
-                    onClick={() => setLightboxImage(imgUrl)}
-                    className="group relative overflow-hidden rounded-[16px] border border-slate-200 bg-slate-100 dark:border-slate-800 dark:bg-slate-950"
-                  >
-                    <Image
-                      src={imgUrl}
-                      alt={`${isEn ? activeProject.titleEn : activeProject.titleId} preview ${idx + 2}`}
-                      fill
-                      sizes="(max-width: 1024px) 50vw, 18vw"
-                      className="object-cover transition-transform duration-500 group-hover:scale-105"
-                    />
-                  </button>
-                ))}
-              </div>
-            ) : galleryList.length === 2 ? (
-              <div className="grid h-56 grid-cols-1 grid-rows-2 gap-2 lg:h-full lg:min-h-[240px]">
+            {galleryList.length >= 2 ? (
+              <div
+                className={`grid h-64 grid-cols-1 gap-2 sm:h-72 lg:h-full lg:min-h-[240px] ${
+                  galleryList.length >= 3 ? 'grid-rows-3' : 'grid-rows-2'
+                }`}
+              >
                 {galleryList.map((imgUrl, idx) => (
                   <button
                     key={`${imgUrl}-${idx}`}
