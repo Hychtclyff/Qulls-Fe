@@ -50,6 +50,7 @@ export const useGenericHook = <T, K>(
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: [key] });
+      queryClient.invalidateQueries({ queryKey: ['summary'] });
       callbacks?.onSuccess?.(data);
     },
     onError: (error: Error) => callbacks?.onError?.(error),
@@ -62,6 +63,7 @@ export const useGenericHook = <T, K>(
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: [key] });
+      queryClient.invalidateQueries({ queryKey: ['summary'] });
       callbacks?.onSuccess?.(data);
     },
     onError: (error: Error) => callbacks?.onError?.(error),
@@ -74,6 +76,7 @@ export const useGenericHook = <T, K>(
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: [key] });
+      queryClient.invalidateQueries({ queryKey: ['summary'] });
 
       callbacks?.onSuccess?.({} as T);
     },
