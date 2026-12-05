@@ -26,12 +26,10 @@ import { Badge } from '@/common/components/public/ui/badge';
 import { Button } from '@/common/components/public/ui/button';
 import { Input } from '@/common/components/public/ui/input';
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/common/components/public/ui/select';
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/common/components/public/ui/popover';
 import { useRepo } from '../hooks/useRepository';
 import { useProjects } from '../hooks/useProjects';
 import type {
@@ -88,7 +86,8 @@ export const ProjectPage = () => {
   const [repositories, setRepositories] = useState<ProjectRepositoryItemDTO[]>([]);
   const [customRepoLabel, setCustomRepoLabel] = useState('');
   const [customRepoUrl, setCustomRepoUrl] = useState('');
-  const [selectedExtraRepoId, setSelectedExtraRepoId] = useState('');
+  const [extraRepoPopoverOpen, setExtraRepoPopoverOpen] = useState(false);
+  const [extraRepoSearch, setExtraRepoSearch] = useState('');
 
   const popoverRef = useRef<HTMLDivElement | null>(null);
 
@@ -174,7 +173,8 @@ export const ProjectPage = () => {
     ]);
     setCustomRepoLabel('');
     setCustomRepoUrl('');
-    setSelectedExtraRepoId('');
+    setExtraRepoPopoverOpen(false);
+    setExtraRepoSearch('');
     setViewMode('editor');
   };
 
@@ -225,7 +225,8 @@ export const ProjectPage = () => {
     setRepositories(nextRepos);
     setCustomRepoLabel('');
     setCustomRepoUrl('');
-    setSelectedExtraRepoId('');
+    setExtraRepoPopoverOpen(false);
+    setExtraRepoSearch('');
     setViewMode('editor');
   };
 
@@ -248,35 +249,30 @@ export const ProjectPage = () => {
     setKeywords((prev) => prev.filter((item) => item !== tag));
   };
 
-  const handleAddSyncedRepo = () => {
-    if (!selectedExtraRepoId) return;
-    const found = filteredRepos.find(
-      (r) =>
-        r.githubRepoId === selectedExtraRepoId || r.url === selectedExtraRepoId,
-    );
-    if (!found) return;
-    if (repositories.some((r) => r.repoUrl === found.url)) {
+  const handleAddSyncedRepo = (repo: RepoData) => {
+    if (repositories.some((r) => r.repoUrl === repo.url)) {
       toast.error('Repository tersebut sudah ada di project ini');
       return;
     }
     setRepositories((prev) => [
       ...prev,
       {
-        label: found.name,
-        repoUrl: found.url,
-        githubRepoId: found.githubRepoId,
-        stars: found.stars,
-        forks: found.forks,
-        language: found.primaryLanguage || null,
-        topics: found.topics ?? [],
-        lastPushedAt: found.lastPushed ?? null,
+        label: repo.name,
+        repoUrl: repo.url,
+        githubRepoId: repo.githubRepoId,
+        stars: repo.stars,
+        forks: repo.forks,
+        language: repo.primaryLanguage || null,
+        topics: repo.topics ?? [],
+        lastPushedAt: repo.lastPushed ?? null,
       },
     ]);
-    const repoKeywords = extractRepoKeywords(found);
+    const repoKeywords = extractRepoKeywords(repo);
     if (repoKeywords.length > 0) {
       setKeywords((prev) => Array.from(new Set([...prev, ...repoKeywords])));
     }
-    setSelectedExtraRepoId('');
+    setExtraRepoPopoverOpen(false);
+    setExtraRepoSearch('');
   };
 
   const handleSyncKeywordsFromRepos = () => {
@@ -587,36 +583,99 @@ export const ProjectPage = () => {
                 </div>
               )}
 
-              {/* Add from synced GitHub/GitLab repos */}
+              {/* Add from synced GitHub/GitLab repos (Searchable shadcn Combobox) */}
               {filteredRepos.length > 0 && (
-                <div className="flex gap-1.5 pt-1">
-                  <Select
-                    value={selectedExtraRepoId}
-                    onValueChange={setSelectedExtraRepoId}
+                <div className="pt-1">
+                  <Popover
+                    open={extraRepoPopoverOpen}
+                    onOpenChange={setExtraRepoPopoverOpen}
                   >
-                    <SelectTrigger size="sm" className="h-8 flex-1 text-xs">
-                      <SelectValue placeholder="Pilih repo Git untuk ditambahkan..." />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {filteredRepos.map((repo) => (
-                        <SelectItem
-                          key={repo.githubRepoId || repo.url}
-                          value={repo.githubRepoId || repo.url}
-                        >
-                          {repo.name} ({repo.primaryLanguage || 'Repo'})
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={handleAddSyncedRepo}
-                    className="h-8 text-xs"
-                  >
-                    <Plus size={13} />
-                  </Button>
+                    <PopoverTrigger asChild>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        role="combobox"
+                        aria-expanded={extraRepoPopoverOpen}
+                        className="h-8 w-full justify-between text-xs font-normal text-slate-600"
+                      >
+                        <span className="flex items-center gap-1.5 truncate">
+                          <Search size={12} className="shrink-0 text-slate-400" />
+                          Cari &amp; hubungkan repo Git...
+                        </span>
+                        <ChevronDown size={13} className="shrink-0 text-slate-400" />
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent align="start" className="w-80 p-2.5">
+                      <div className="space-y-2">
+                        <div className="relative">
+                          <Search
+                            size={13}
+                            className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2 text-slate-400"
+                          />
+                          <Input
+                            value={extraRepoSearch}
+                            onChange={(e) => setExtraRepoSearch(e.target.value)}
+                            placeholder="Cari nama repo atau bahasa..."
+                            className="h-8 pl-8 text-xs"
+                            autoFocus
+                          />
+                        </div>
+                        <div className="max-h-56 space-y-1 overflow-y-auto pr-1">
+                          {filteredRepos
+                            .filter((repo) => {
+                              const q = extraRepoSearch.trim().toLowerCase();
+                              if (!q) return true;
+                              return (
+                                repo.name.toLowerCase().includes(q) ||
+                                (repo.primaryLanguage ?? '')
+                                  .toLowerCase()
+                                  .includes(q) ||
+                                repo.url.toLowerCase().includes(q)
+                              );
+                            })
+                            .map((repo) => {
+                              const alreadyAdded = repositories.some(
+                                (r) => r.repoUrl === repo.url,
+                              );
+                              return (
+                                <button
+                                  key={repo.githubRepoId || repo.url}
+                                  type="button"
+                                  disabled={alreadyAdded}
+                                  onClick={() => handleAddSyncedRepo(repo)}
+                                  className={`flex w-full items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs transition ${
+                                    alreadyAdded
+                                      ? 'cursor-not-allowed bg-slate-50 text-slate-400'
+                                      : 'hover:bg-indigo-50 hover:text-indigo-700'
+                                  }`}
+                                >
+                                  <div className="min-w-0 flex-1">
+                                    <p className="truncate font-semibold">
+                                      {repo.name}
+                                    </p>
+                                    <p className="truncate font-mono text-[10px] text-slate-400">
+                                      {repo.primaryLanguage || 'Repo'}
+                                    </p>
+                                  </div>
+                                  {alreadyAdded ? (
+                                    <Check
+                                      size={13}
+                                      className="shrink-0 text-emerald-600"
+                                    />
+                                  ) : (
+                                    <Plus
+                                      size={13}
+                                      className="shrink-0 text-indigo-600"
+                                    />
+                                  )}
+                                </button>
+                              );
+                            })}
+                        </div>
+                      </div>
+                    </PopoverContent>
+                  </Popover>
                 </div>
               )}
 
