@@ -1,9 +1,26 @@
-// src/lib/api/endpoint.ts
 export const API_ENDPOINT = {
   SUMMARY: '/portofolio/summary',
   PROFILE: '/profile',
   PROJECTS: '/projects',
   SOCIALS: '/social',
+  SKILLS: '/skills',
+  SKILL_CATEGORIES: '/skills/categories',
+  EXPERIENCES: '/experiences',
+  EDUCATION: '/education',
+  CERTIFICATIONS: '/certifications',
+  CERTIFICATION_ISSUERS: '/certifications/issuers',
+  TASKS: '/tasks',
+  SCHEDULES: '/schedules',
   REPOSITORY: '/repository',
+  CONTACT: '/contact',
+  INTEGRATIONS: '/integrations',
+  UPLOAD_IMAGE: '/uploads/image',
+  FINANCE: '/finance',
+  ERROR_LOGS: '/error-logs',
+  VISITOR_LOGS: '/visitor-logs',
+  SYSTEM: '/system',
+  AUTH_LOGIN: '/auth/login',
+  AUTH_ME: '/auth/me',
 } as const;
+
 export type ApiEndpointValue = (typeof API_ENDPOINT)[keyof typeof API_ENDPOINT];

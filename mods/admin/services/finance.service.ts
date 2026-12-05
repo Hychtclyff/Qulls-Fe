@@ -1,0 +1,227 @@
+import { API_ENDPOINT, apiClient } from '@/lib/api';
+
+export interface FinanceAccountDTO {
+  id: number;
+  name: string;
+  type: 'bank' | 'ewallet' | 'cash' | string;
+  provider: string;
+  accountNumber: string | null;
+  aliases: string[];
+  balance: number;
+  isDefault: boolean;
+}
+
+export interface FinanceTransactionDTO {
+  id: number;
+  type: 'income' | 'expense' | 'transfer' | string;
+  pillar: string;
+  amount: number;
+  description: string;
+  transactionDate: string;
+  sourceAccountId: number | null;
+  destAccountId: number | null;
+  isInternalTransfer: boolean;
+  sourceAccount?: { id: number; name: string; type: string; provider: string } | null;
+  destAccount?: { id: number; name: string; type: string; provider: string } | null;
+}
+
+export interface FinanceSummaryDTO {
+  totalBalance: number;
+  totalIncome: number;
+  totalExpense: number;
+  totalInternalTransfer: number;
+  netCashflow: number;
+  pillars: Record<string, number>;
+  accountsCount: number;
+  transactionsCount: number;
+}
+
+export interface FinanceWishlistDTO {
+  id: number;
+  itemName: string;
+  estimatedPrice: number;
+  pillar: string;
+  status: string;
+}
+
+export interface FinanceRecurringDTO {
+  id: number;
+  name: string;
+  amount: number;
+  pillar: string;
+  dueDay: number;
+  accountId: number | null;
+  lastPaidAt: string | null;
+  isActive: boolean;
+  account?: { id: number; name: string; provider: string } | null;
+}
+
+export const financeApi = {
+  getSummary: async (): Promise<FinanceSummaryDTO> => {
+    const res = await apiClient.get<{ data: FinanceSummaryDTO }>(
+      `${API_ENDPOINT.FINANCE}/summary`,
+    );
+    return res.data.data;
+  },
+
+  listAccounts: async (): Promise<FinanceAccountDTO[]> => {
+    const res = await apiClient.get<{ data: FinanceAccountDTO[] }>(
+      `${API_ENDPOINT.FINANCE}/accounts`,
+    );
+    return res.data.data;
+  },
+
+  createAccount: async (payload: {
+    name: string;
+    type: 'bank' | 'ewallet' | 'cash';
+    provider: string;
+    accountNumber?: string | null;
+    aliases?: string[];
+    balance?: number;
+    isDefault?: boolean;
+  }): Promise<FinanceAccountDTO> => {
+    const res = await apiClient.post<{ data: FinanceAccountDTO }>(
+      `${API_ENDPOINT.FINANCE}/accounts`,
+      payload,
+    );
+    return res.data.data;
+  },
+
+  deleteAccount: async (id: number): Promise<{ id: number }> => {
+    const res = await apiClient.delete<{ data: { id: number } }>(
+      `${API_ENDPOINT.FINANCE}/accounts/${id}`,
+    );
+    return res.data.data;
+  },
+
+  listTransactions: async (): Promise<FinanceTransactionDTO[]> => {
+    const res = await apiClient.get<{ data: FinanceTransactionDTO[] }>(
+      `${API_ENDPOINT.FINANCE}/transactions`,
+    );
+    return res.data.data;
+  },
+
+  createTransaction: async (payload: {
+    type: 'income' | 'expense' | 'transfer';
+    pillar: string;
+    amount: number;
+    description: string;
+    sourceAccountId?: number | null;
+    destAccountId?: number | null;
+  }): Promise<FinanceTransactionDTO> => {
+    const res = await apiClient.post<{ data: FinanceTransactionDTO }>(
+      `${API_ENDPOINT.FINANCE}/transactions`,
+      payload,
+    );
+    return res.data.data;
+  },
+
+  quickParse: async (text: string): Promise<FinanceTransactionDTO> => {
+    const res = await apiClient.post<{ data: FinanceTransactionDTO }>(
+      `${API_ENDPOINT.FINANCE}/transactions/quick-parse`,
+      { text },
+    );
+    return res.data.data;
+  },
+
+  deleteTransaction: async (id: number): Promise<{ id: number }> => {
+    const res = await apiClient.delete<{ data: { id: number } }>(
+      `${API_ENDPOINT.FINANCE}/transactions/${id}`,
+    );
+    return res.data.data;
+  },
+
+  listWishlists: async (): Promise<FinanceWishlistDTO[]> => {
+    const res = await apiClient.get<{ data: FinanceWishlistDTO[] }>(
+      `${API_ENDPOINT.FINANCE}/wishlists`,
+    );
+    return res.data.data;
+  },
+
+  createWishlist: async (payload: {
+    itemName: string;
+    estimatedPrice: number;
+    pillar: string;
+  }): Promise<FinanceWishlistDTO> => {
+    const res = await apiClient.post<{ data: FinanceWishlistDTO }>(
+      `${API_ENDPOINT.FINANCE}/wishlists`,
+      payload,
+    );
+    return res.data.data;
+  },
+
+  updateWishlist: async (
+    id: number,
+    payload: { status: 'pending' | 'approved' | 'cancelled' },
+  ): Promise<FinanceWishlistDTO> => {
+    const res = await apiClient.patch<{ data: FinanceWishlistDTO }>(
+      `${API_ENDPOINT.FINANCE}/wishlists/${id}`,
+      payload,
+    );
+    return res.data.data;
+  },
+
+  deleteWishlist: async (id: number): Promise<{ id: number }> => {
+    const res = await apiClient.delete<{ data: { id: number } }>(
+      `${API_ENDPOINT.FINANCE}/wishlists/${id}`,
+    );
+    return res.data.data;
+  },
+
+  listRecurring: async (): Promise<FinanceRecurringDTO[]> => {
+    const res = await apiClient.get<{ data: FinanceRecurringDTO[] }>(
+      `${API_ENDPOINT.FINANCE}/recurring`,
+    );
+    return res.data.data;
+  },
+
+  createRecurring: async (payload: {
+    name: string;
+    amount: number;
+    pillar: string;
+    dueDay: number;
+    accountId?: number | null;
+  }): Promise<FinanceRecurringDTO> => {
+    const res = await apiClient.post<{ data: FinanceRecurringDTO }>(
+      `${API_ENDPOINT.FINANCE}/recurring`,
+      payload,
+    );
+    return res.data.data;
+  },
+
+  payRecurring: async (id: number): Promise<FinanceTransactionDTO> => {
+    const res = await apiClient.post<{ data: FinanceTransactionDTO }>(
+      `${API_ENDPOINT.FINANCE}/recurring/${id}/pay`,
+    );
+    return res.data.data;
+  },
+
+  deleteRecurring: async (id: number): Promise<{ id: number }> => {
+    const res = await apiClient.delete<{ data: { id: number } }>(
+      `${API_ENDPOINT.FINANCE}/recurring/${id}`,
+    );
+    return res.data.data;
+  },
+
+  syncEmail: async (payload?: {
+    sinceDate?: string;
+    untilDate?: string;
+  }): Promise<{
+    scanned: number;
+    imported: number;
+    skipped: number;
+    internalTransfers: number;
+    aiUsed?: boolean;
+  }> => {
+    const res = await apiClient.post<{
+      data: {
+        scanned: number;
+        imported: number;
+        skipped: number;
+        internalTransfers: number;
+        aiUsed?: boolean;
+      };
+    }>(`${API_ENDPOINT.FINANCE}/sync-email`, payload ?? {});
+    return res.data.data;
+  },
+};

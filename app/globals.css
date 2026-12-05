@@ -123,3 +123,63 @@
     @apply bg-background text-foreground;
   }
 }
+
+.bento-morph {
+  transition: all 0.55s cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform, opacity, width, clip-path;
+}
+
+@media (min-width: 1024px) {
+  .cutout-top-right {
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='900' viewBox='0 0 1200 900' preserveAspectRatio='none'%3E%3Cpath fill='black' d='M 0,0 L 1082,0 Q 1108,0 1108,26 L 1108,64 Q 1108,90 1134,90 L 1174,90 Q 1200,90 1200,116 L 1200,900 L 0,900 Z'/%3E%3C/svg%3E");
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='900' viewBox='0 0 1200 900' preserveAspectRatio='none'%3E%3Cpath fill='black' d='M 0,0 L 1082,0 Q 1108,0 1108,26 L 1108,64 Q 1108,90 1134,90 L 1174,90 Q 1200,90 1200,116 L 1200,900 L 0,900 Z'/%3E%3C/svg%3E");
+    -webkit-mask-size: 100% 100%;
+    mask-size: 100% 100%;
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+  }
+
+  .cutout-top-left {
+    -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1100' height='900' viewBox='0 0 1100 900' preserveAspectRatio='none'%3E%3Cpath fill='black' d='M 118,0 L 1100,0 L 1100,900 L 0,900 L 0,116 Q 0,90 26,90 L 66,90 Q 92,90 92,64 L 92,26 Q 92,0 118,0 Z'/%3E%3C/svg%3E");
+    mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1100' height='900' viewBox='0 0 1100 900' preserveAspectRatio='none'%3E%3Cpath fill='black' d='M 118,0 L 1100,0 L 1100,900 L 0,900 L 0,116 Q 0,90 26,90 L 66,90 Q 92,90 92,64 L 92,26 Q 92,0 118,0 Z'/%3E%3C/svg%3E");
+    -webkit-mask-size: 100% 100%;
+    mask-size: 100% 100%;
+    -webkit-mask-repeat: no-repeat;
+    mask-repeat: no-repeat;
+  }
+}
+
+/* Scoped Dark Mode support for Admin Dashboard surfaces */
+.dark .admin-shell .bg-white {
+  background-color: rgb(15 23 42 / 0.96);
+}
+.dark .admin-shell .bg-slate-50,
+.dark .admin-shell .bg-slate-50\/70,
+.dark .admin-shell .bg-slate-50\/80 {
+  background-color: rgb(2 6 23 / 0.85);
+}
+.dark .admin-shell .bg-slate-100 {
+  background-color: rgb(30 41 59);
+}
+.dark .admin-shell .border-slate-200,
+.dark .admin-shell .border-slate-100,
+.dark .admin-shell .border-slate-300 {
+  border-color: rgb(51 65 85 / 0.75);
+}
+.dark .admin-shell .text-slate-900,
+.dark .admin-shell .text-slate-800 {
+  color: rgb(241 245 249);
+}
+.dark .admin-shell .text-slate-700 {
+  color: rgb(226 232 240);
+}
+.dark .admin-shell .text-slate-600,
+.dark .admin-shell .text-slate-500 {
+  color: rgb(148 163 184);
+}
+.dark .admin-shell input,
+.dark .admin-shell textarea {
+  background-color: rgb(15 23 42);
+  color: rgb(241 245 249);
+  border-color: rgb(51 65 85);
+}

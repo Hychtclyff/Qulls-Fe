@@ -6,12 +6,17 @@ import { Card } from '../ui/card';
 export const RepositoryCard = ({
   repo,
   onSync,
+  isImported = false,
 }: {
   repo: RepoData;
   onSync: (repo: RepoData) => void;
+  isImported?: boolean;
 }) => {
-  const formatDate = (dateString: string) => {
-    return new Date(dateString).toLocaleDateString('en-US', {
+  const formatDate = (dateValue: string | Date | null | undefined) => {
+    if (!dateValue) return 'N/A';
+    const parsed = dateValue instanceof Date ? dateValue : new Date(dateValue);
+    if (Number.isNaN(parsed.getTime())) return 'N/A';
+    return parsed.toLocaleDateString('en-US', {
       month: 'short',
       day: 'numeric',
       year: 'numeric',
@@ -86,7 +91,7 @@ export const RepositoryCard = ({
               <Clock size={10} /> Last_Update
             </h5>
             <span className="text-[10px] font-bold text-slate-600">
-              {formatDate(repo.lastPushed.toDateString())}
+              {formatDate(repo.lastPushed)}
             </span>
           </div>
           <div className="flex flex-col gap-1">
@@ -131,12 +136,17 @@ export const RepositoryCard = ({
           </div>
 
           <button
+            type="button"
+            disabled={isImported}
             onClick={() => onSync(repo)}
-            className="group/btn relative flex w-full items-center justify-center gap-2 overflow-hidden rounded-xl bg-slate-900 py-3.5 text-[10px] font-bold text-white shadow-xl transition-all active:scale-[0.98]"
+            className={`group/btn relative flex w-full items-center justify-center gap-2 overflow-hidden rounded-xl py-3 text-xs font-semibold transition-all ${
+              isImported
+                ? 'cursor-not-allowed border border-emerald-200 bg-emerald-50 text-emerald-700'
+                : 'bg-slate-900 text-white shadow-sm hover:bg-slate-800 active:scale-[0.98]'
+            }`}
           >
-            <div className="absolute inset-0 translate-x-[-100%] bg-gradient-to-r from-transparent via-white/10 to-transparent transition-transform duration-1000 group-hover/btn:translate-x-[100%]"></div>
-            <Database size={14} className="text-cyan-400" />
-            INITIALIZE SYNC PROTOCOL
+            <Database size={14} className={isImported ? 'text-emerald-600' : 'text-blue-400'} />
+            {isImported ? 'Already in Portfolio' : 'Import to Portfolio'}
           </button>
         </div>
       </div>

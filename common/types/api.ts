@@ -1,5 +1,17 @@
-export interface ApiErrorResponse {
-  status: 'fail' | 'error';
-  type: string;
+export interface ApiValidationError {
+  field: string;
   message: string;
+}
+
+export interface ApiErrorResponse {
+  success: false;
+  message: string;
+  errors?: ApiValidationError[];
+}
+
+export interface ApiSuccessResponse<T> {
+  success: true;
+  message: string;
+  data: T;
+  meta?: Record<string, unknown>;
 }

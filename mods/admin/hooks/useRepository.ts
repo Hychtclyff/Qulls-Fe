@@ -10,13 +10,13 @@ export const useRepo = () => {
   const orgsQuery = useQuery({
     queryKey: ['github-orgs'],
     queryFn: repositoryApi.getListOrg,
-    refetchOnWindowFocus:false
+    refetchOnWindowFocus: false,
   });
 
-  const personalRepoQuery = useQuery({
-    queryKey: ['github-repo-personal'],
-    queryFn: () => repositoryApi.getPersonaRepo(),
-    refetchOnWindowFocus:false
+  const allReposQuery = useQuery({
+    queryKey: ['github-repo-all'],
+    queryFn: () => repositoryApi.getAllAccessible(),
+    refetchOnWindowFocus: false,
   });
 
   const orgRepoQuery = useQuery({
@@ -26,36 +26,43 @@ export const useRepo = () => {
     refetchOnWindowFocus: false,
   });
 
+  const baseRepos = useMemo(() => {
+    if (selectedOrg) {
+      return orgRepoQuery.data?.repositories ?? [];
+    }
+    return allReposQuery.data?.repositories ?? [];
+  }, [selectedOrg, orgRepoQuery.data, allReposQuery.data]);
+
   const filteredRepos = useMemo(() => {
-    return (
-      (selectedOrg
-        ? orgRepoQuery.data?.repositories
-        : personalRepoQuery.data?.repositories
-      )?.filter((repo) => {
-        const matchesSearch = repo.name.toLowerCase().includes(searchQuery.toLowerCase());
-        const matchesLang = selectedLang === 'ALL' || repo.primaryLanguage === selectedLang;
-        return matchesSearch && matchesLang;
-      }) || []
-    );
-  }, [selectedOrg, orgRepoQuery.data, personalRepoQuery.data, searchQuery, selectedLang]);
+    const q = searchQuery.trim().toLowerCase();
+    return baseRepos.filter((repo) => {
+      const matchesSearch =
+        !q ||
+        repo.name.toLowerCase().includes(q) ||
+        repo.owner.toLowerCase().includes(q) ||
+        (repo.description || '').toLowerCase().includes(q);
+      const matchesLang = selectedLang === 'ALL' || repo.primaryLanguage === selectedLang;
+      return matchesSearch && matchesLang;
+    });
+  }, [baseRepos, searchQuery, selectedLang]);
 
   const categories = useMemo(() => {
-    const repos =
-      (selectedOrg ? orgRepoQuery.data?.repositories : personalRepoQuery.data?.repositories) || [];
-    const langs = repos.map((r) => r.primaryLanguage).filter(Boolean);
+    const langs = baseRepos.map((r) => r.primaryLanguage).filter(Boolean);
     return ['ALL', ...Array.from(new Set(langs))];
-  }, [selectedOrg, orgRepoQuery.data, personalRepoQuery.data]);
+  }, [baseRepos]);
 
   return {
     orgs: orgsQuery.data || [],
+    allRepos: baseRepos,
     filteredRepos,
     categories,
-    isLoading: orgsQuery.isLoading || personalRepoQuery.isLoading || orgRepoQuery.isFetching,
+    isLoading: orgsQuery.isLoading || allReposQuery.isLoading || orgRepoQuery.isFetching,
     searchQuery,
     setSearchQuery,
     selectedLang,
     setSelectedLang,
     selectedOrg,
     setSelectedOrg,
+    refetchRepos: allReposQuery.refetch,
   };
 };

@@ -1,15 +1,17 @@
-import axios from "axios";
+import axios from 'axios';
 
-// Pilih baseURL berdasarkan lingkungan (development atau production)
-const baseURL = "http://localhost:8080/api/v1";
-//   process.env.NODE_ENV === "development"
-//     ? process.env.NEXT_PUBLIC_API_URL_DEVELOPMENT
-//     : process.env.NEXT_PUBLIC_API_URL_PRODUCTION;
+function normalizeApiBaseUrl(raw?: string): string {
+  const trimmed = (raw || 'http://localhost:8080/api/v1')
+    .trim()
+    .replace(/\/+$/, '');
+  return trimmed.endsWith('/api/v1') ? trimmed : `${trimmed}/api/v1`;
+}
 
-// Buat instance Axios
+export const baseURL = normalizeApiBaseUrl(process.env.NEXT_PUBLIC_API_URL);
+
 export const apiClient = axios.create({
-  baseURL: baseURL,
+  baseURL,
   headers: {
-    "Content-Type": "application/json",
+    'Content-Type': 'application/json',
   },
 });

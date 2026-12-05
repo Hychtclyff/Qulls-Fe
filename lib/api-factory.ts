@@ -9,14 +9,15 @@ export interface CrudApi<T, K> {
   destroy: (id: number) => Promise<{ id: number }>;
 }
 
-export const  createApiService = <T, K>(endpoint: ApiEndpointValue): CrudApi<T, K> => {
+export const createApiService = <T, K>(endpoint: ApiEndpointValue): CrudApi<T, K> => {
   return {
     getAll: async (): Promise<T[]> => {
       const response = await apiClient.get(endpoint);
       return response.data.data;
     },
-    getDetail: async (): Promise<T> => {
-      const response = await apiClient.get(endpoint);
+
+    getDetail: async (id: number): Promise<T> => {
+      const response = await apiClient.get(`${endpoint}/${id}`);
       return response.data.data;
     },
 

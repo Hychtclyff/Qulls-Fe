@@ -1,154 +1,744 @@
-import { Filter, Github, RefreshCw, Search, Terminal, XCircle } from 'lucide-react';
-import { Card } from './ui/card';
+'use client';
+
+import { useEffect, useRef, useState } from 'react';
+import {
+  ArrowLeft,
+  BookOpen,
+  Check,
+  ChevronDown,
+  ExternalLink,
+  Eye,
+  EyeOff,
+  FolderGit2,
+  Github,
+  Pencil,
+  Plus,
+  Search,
+  Star,
+  Tag,
+  Trash2,
+  Video,
+  X,
+} from 'lucide-react';
+import { toast } from 'sonner';
+import { Badge } from '@/common/components/public/ui/badge';
+import { Button } from '@/common/components/public/ui/button';
+import { Input } from '@/common/components/public/ui/input';
 import { useRepo } from '../hooks/useRepository';
-import { RepoData } from '../services/repository.service';
-import { RepositoryCard } from './shared/repositoryCard';
-import { ProjectCard } from './shared/projectCard';
+import { useProjects } from '../hooks/useProjects';
+import type { ProjectDTO } from '../services/projects.service';
+import type { RepoData } from '../services/repository.service';
+import { ArticleDocEditor } from './shared/articleDocEditor';
+import { ImageDropzone } from './shared/imageDropzone';
 
-// --- Sub Component: ProjectCard (Gaya identity/cyber) ---
+function normalizeOptionalUrl(raw: string): string | null {
+  const trimmed = raw.trim();
+  if (!trimmed) return null;
+  return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+}
 
-// --- Main Page Component ---
+let editorSeq = 0;
+function nextEditorKey(prefix: string): string {
+  editorSeq += 1;
+  return `${prefix}-${editorSeq}`;
+}
+
 export const ProjectPage = () => {
+  const [popoverOpen, setPopoverOpen] = useState(false);
+  const [viewMode, setViewMode] = useState<'list' | 'editor'>('list');
+  const [editorKey, setEditorKey] = useState('new');
+  const [editingProject, setEditingProject] = useState<ProjectDTO | null>(null);
+  const [selectedRepo, setSelectedRepo] = useState<RepoData | null>(null);
+
+  const [titleId, setTitleId] = useState('');
+  const [titleEn, setTitleEn] = useState('');
+  const [descId, setDescId] = useState('');
+  const [descEn, setDescEn] = useState('');
+  const [articleContent, setArticleContent] = useState('');
+  const [keywords, setKeywords] = useState<string[]>([]);
+  const [keywordInput, setKeywordInput] = useState('');
+  const [imageUrl, setImageUrl] = useState('');
+  const [demoUrl, setDemoUrl] = useState('');
+  const [demoVideoUrl, setDemoVideoUrl] = useState('');
+  const [isPublic, setIsPublic] = useState(true);
+  const [isFeatured, setIsFeatured] = useState(false);
+
+  const popoverRef = useRef<HTMLDivElement | null>(null);
+
+  const {
+    projects,
+    isLoading: isProjectsLoading,
+    createProject,
+    isCreating,
+    updateProject,
+    deleteProject,
+  } = useProjects();
+
   const {
     orgs,
     filteredRepos,
-    categories,
-    isLoading,
+    isLoading: isReposLoading,
     selectedOrg,
     setSelectedOrg,
     searchQuery,
     setSearchQuery,
-    selectedLang,
-    setSelectedLang,
   } = useRepo();
-  const handleSyncToDb = (repo: RepoData) => {
-    console.log('Trigger Sync for:', repo.name);
-    alert(`Syncing ${repo.name} to Database Protocol...`);
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        popoverOpen &&
+        popoverRef.current &&
+        !popoverRef.current.contains(event.target as Node)
+      ) {
+        setPopoverOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [popoverOpen]);
+
+  const importedRepoIds = new Set(
+    projects.map((p) => p.githubRepoId).filter((id): id is string => Boolean(id)),
+  );
+  const importedRepoUrls = new Set(
+    projects.map((p) => p.repoUrl).filter((url): url is string => Boolean(url)),
+  );
+
+  const openFromRepo = (repo: RepoData) => {
+    setPopoverOpen(false);
+    setEditingProject(null);
+    setSelectedRepo(repo);
+    setEditorKey(nextEditorKey(`repo-${repo.githubRepoId}`));
+    setTitleId(repo.name);
+    setTitleEn(repo.name);
+    setDescId(repo.description || '');
+    setDescEn(repo.description || '');
+    setArticleContent(
+      `## Ringkasan Proyek\n${repo.description || `Studi kasus pengembangan ${repo.name}.`}\n\n## Arsitektur & Solusi\n- Teknologi utama: ${repo.primaryLanguage || 'TypeScript'}`,
+    );
+    const initialKeywords = [
+      ...(repo.topics ?? []),
+      ...(repo.primaryLanguage && repo.primaryLanguage !== 'Unknown'
+        ? [repo.primaryLanguage]
+        : []),
+    ];
+    setKeywords(Array.from(new Set(initialKeywords)).slice(0, 8));
+    setKeywordInput('');
+    setImageUrl('');
+    setDemoUrl(normalizeOptionalUrl(repo.homepage) ?? '');
+    setDemoVideoUrl('');
+    setIsPublic(true);
+    setIsFeatured(false);
+    setViewMode('editor');
   };
 
-  return (
-    <div className="space-y-6 p-6">
-      <Card title="GITHUB REPOSITORY COMMAND" icon={Terminal}>
-        <div className="flex flex-col justify-between gap-6 md:flex-row md:items-center">
-          <div className="flex items-center gap-4">
-            <div className="relative flex h-14 w-14 items-center justify-center rounded-2xl bg-slate-900 text-cyan-400 shadow-[0_0_20px_rgba(34,211,238,0.3)]">
-              <Github size={28} />
-              <div className="absolute -top-1 -right-1 h-3 w-3 animate-pulse rounded-full bg-cyan-500 shadow-[0_0_8px_rgba(34,211,238,1)]"></div>
-            </div>
+  const openEditView = (project: ProjectDTO) => {
+    setEditingProject(project);
+    setSelectedRepo(null);
+    setEditorKey(`edit-${project.id}-${project.updatedAt}`);
+    setTitleId(project.titleId);
+    setTitleEn(project.titleEn);
+    setDescId(project.descId ?? '');
+    setDescEn(project.descEn ?? '');
+    setArticleContent(project.articleContent ?? '');
+    setKeywords(
+      project.keywords.length > 0 ? project.keywords : project.githubTopics ?? [],
+    );
+    setKeywordInput('');
+    setImageUrl(project.imageUrl ?? '');
+    setDemoUrl(project.demoUrl ?? '');
+    setDemoVideoUrl(project.demoVideoUrl ?? '');
+    setIsPublic(project.public);
+    setIsFeatured(project.isFeatured);
+    setViewMode('editor');
+  };
+
+  const closeEditor = () => {
+    setViewMode('list');
+    setEditingProject(null);
+    setSelectedRepo(null);
+  };
+
+  const handleAddKeyword = () => {
+    const cleaned = keywordInput.trim();
+    if (!cleaned) return;
+    if (!keywords.includes(cleaned)) {
+      setKeywords((prev) => [...prev, cleaned]);
+    }
+    setKeywordInput('');
+  };
+
+  const handleRemoveKeyword = (tag: string) => {
+    setKeywords((prev) => prev.filter((item) => item !== tag));
+  };
+
+  const handleSaveProject = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!titleId.trim() || !titleEn.trim()) {
+      toast.error('Judul ID dan EN wajib diisi');
+      return;
+    }
+
+    if (isPublic) {
+      if (!articleContent.trim()) {
+        toast.error(
+          'Project yang ditampilkan di web wajib mengisi Artikel terkait project',
+        );
+        return;
+      }
+      if (keywords.length === 0) {
+        toast.error(
+          'Project yang ditampilkan di web wajib memiliki minimal 1 Label Pill keyword',
+        );
+        return;
+      }
+    }
+
+    const payload = {
+      titleId: titleId.trim(),
+      titleEn: titleEn.trim(),
+      descId: descId.trim() || null,
+      descEn: descEn.trim() || null,
+      articleContent: articleContent.trim() || null,
+      keywords,
+      imageUrl: normalizeOptionalUrl(imageUrl),
+      demoUrl: normalizeOptionalUrl(demoUrl),
+      demoVideoUrl: normalizeOptionalUrl(demoVideoUrl),
+      isFeatured,
+      public: isPublic,
+    };
+
+    try {
+      if (editingProject) {
+        await updateProject({ id: editingProject.id, payload });
+      } else if (selectedRepo) {
+        await createProject({
+          ...payload,
+          repoUrl: selectedRepo.url,
+          githubRepoId: selectedRepo.githubRepoId,
+          githubStars: selectedRepo.stars,
+          githubForks: selectedRepo.forks,
+          githubLanguage: selectedRepo.primaryLanguage || null,
+          githubTopics: selectedRepo.topics ?? [],
+          lastPushedAt: selectedRepo.lastPushed ?? null,
+        });
+      }
+      closeEditor();
+    } catch {
+      // Handled by useProjects mutation error toast
+    }
+  };
+
+  if (viewMode === 'editor') {
+    return (
+      <form onSubmit={handleSaveProject} className="space-y-6">
+        {/* Full-Width Editor Header */}
+        <div className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:flex-row sm:items-center">
+          <div className="flex items-center gap-3">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={closeEditor}
+              className="gap-1.5"
+            >
+              <ArrowLeft size={14} />
+              Kembali
+            </Button>
             <div>
-              <h2 className="text-xl font-black tracking-tight text-slate-800">
-                REPOSITORY_SOURCES
+              <h1 className="text-lg font-bold text-slate-900">
+                {editingProject
+                  ? `Edit Project: ${editingProject.titleEn}`
+                  : `Konfirmasi Project: ${selectedRepo?.name ?? ''}`}
+              </h1>
+              <p className="text-xs text-slate-500">
+                Lengkapi artikel studi kasus (bisa sisipkan gambar langsung sebagai blok visual), label keyword, dan video demo opsional.
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Button type="button" variant="outline" onClick={closeEditor}>
+              Batal
+            </Button>
+            <Button
+              type="submit"
+              disabled={isCreating}
+              className="bg-indigo-600 hover:bg-indigo-700"
+            >
+              {isCreating
+                ? 'Menyimpan...'
+                : editingProject
+                  ? 'Simpan Perubahan'
+                  : 'Konfirmasi & Simpan'}
+            </Button>
+          </div>
+        </div>
+
+        {/* Full-Width 12-Col Editor Workspace */}
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          {/* Left 4 Cols: Metadata, Keywords, Media & Visibility */}
+          <div className="space-y-4 lg:col-span-4">
+            <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+              <h2 className="text-sm font-bold text-slate-900">
+                Informasi & Metadata
               </h2>
-              <p className="font-mono text-[10px] font-bold text-slate-400 uppercase">
-                Status: Connected // Identity: {selectedOrg ? `ORG::${selectedOrg}` : 'PERSONAL'}
-              </p>
+
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-slate-700">
+                  Judul (ID)
+                </label>
+                <Input
+                  value={titleId}
+                  onChange={(e) => setTitleId(e.target.value)}
+                  required
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-slate-700">
+                  Title (EN)
+                </label>
+                <Input
+                  value={titleEn}
+                  onChange={(e) => setTitleEn(e.target.value)}
+                  required
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-slate-700">
+                  Ringkasan Singkat (ID)
+                </label>
+                <Input
+                  value={descId}
+                  onChange={(e) => setDescId(e.target.value)}
+                  placeholder="Deskripsi singkat 1-2 kalimat"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-slate-700">
+                  Short Summary (EN)
+                </label>
+                <Input
+                  value={descEn}
+                  onChange={(e) => setDescEn(e.target.value)}
+                  placeholder="Short 1-2 sentence summary"
+                />
+              </div>
+
+              <ImageDropzone
+                value={imageUrl}
+                onChange={setImageUrl}
+                label="Thumbnail Project (Drag & Drop ke UploadThing)"
+              />
+
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-slate-700">
+                  Live Demo URL
+                </label>
+                <Input
+                  value={demoUrl}
+                  onChange={(e) => setDemoUrl(e.target.value)}
+                  placeholder="https://..."
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-slate-700">
+                  Video Demo URL (Opsional)
+                </label>
+                <Input
+                  value={demoVideoUrl}
+                  onChange={(e) => setDemoVideoUrl(e.target.value)}
+                  placeholder="https://... (MP4 / YouTube)"
+                />
+              </div>
+
+              <div className="space-y-2 border-t border-slate-100 pt-3">
+                <label className="flex items-center gap-2 text-xs font-medium text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={isPublic}
+                    onChange={(e) => setIsPublic(e.target.checked)}
+                  />
+                  Tampilkan di Web Portfolio (Wajib Artikel & Keyword)
+                </label>
+                <label className="flex items-center gap-2 text-xs font-medium text-slate-700">
+                  <input
+                    type="checkbox"
+                    checked={isFeatured}
+                    onChange={(e) => setIsFeatured(e.target.checked)}
+                  />
+                  Tandai sebagai Featured
+                </label>
+              </div>
+            </div>
+
+            {/* Label Pills (Keywords) */}
+            <div className="space-y-2.5 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+              <div className="flex items-center justify-between">
+                <label className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
+                  <Tag size={13} className="text-indigo-600" />
+                  Label Pill Keyword <span className="text-red-500">*</span>
+                </label>
+                <span className="text-[11px] text-slate-400">
+                  Enter / Tambah
+                </span>
+              </div>
+              <div className="flex gap-2">
+                <Input
+                  value={keywordInput}
+                  onChange={(e) => setKeywordInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleAddKeyword();
+                    }
+                  }}
+                  placeholder="Misal: Enterprise, SAP ERP..."
+                  className="h-8 text-xs"
+                />
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={handleAddKeyword}
+                  className="h-8 text-xs"
+                >
+                  <Plus size={13} className="mr-1" />
+                  Tambah
+                </Button>
+              </div>
+              {keywords.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  {keywords.map((tag) => (
+                    <span
+                      key={tag}
+                      className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-indigo-50/50 px-2.5 py-0.5 font-mono text-[11px] font-medium text-indigo-700"
+                    >
+                      #{tag}
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveKeyword(tag)}
+                        aria-label={`Remove ${tag}`}
+                        className="text-slate-400 hover:text-red-500"
+                      >
+                        <X size={11} />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
 
-          <div className="flex flex-wrap gap-2 rounded-2xl bg-slate-100/50 p-1.5 backdrop-blur-sm">
-            <button
-              onClick={() => setSelectedOrg(null)}
-              className={`rounded-xl px-5 py-2.5 text-[10px] font-black tracking-widest transition-all ${
-                !selectedOrg
-                  ? 'bg-slate-900 text-cyan-400 shadow-lg'
-                  : 'text-slate-500 hover:bg-slate-200'
-              }`}
-            >
-              PERSONAL_NODE
-            </button>
-            {orgs.map((org) => (
-              <button
-                key={org.id}
-                onClick={() => setSelectedOrg(org.login)}
-                className={`rounded-xl px-5 py-2.5 text-[10px] font-black tracking-widest transition-all ${
-                  selectedOrg === org.login
-                    ? 'bg-cyan-600 text-white shadow-lg'
-                    : 'text-slate-500 hover:bg-slate-200'
-                }`}
-              >
-                {org.login.toUpperCase()}
-              </button>
-            ))}
+          {/* Right 8 Cols: Spacious Interactive Doc Editor */}
+          <div className="space-y-2 lg:col-span-8">
+            <div className="flex items-center justify-between">
+              <label className="flex items-center gap-1.5 text-sm font-bold text-slate-900">
+                <BookOpen size={15} className="text-indigo-600" />
+                Artikel & Dokumentasi Project <span className="text-red-500">*</span>
+              </label>
+              <span className="text-xs text-slate-400">
+                Gambar diupload sebagai blok visual (tanpa link URL di teks)
+              </span>
+            </div>
+            <ArticleDocEditor
+              key={editorKey}
+              value={articleContent}
+              onChange={setArticleContent}
+            />
           </div>
         </div>
-      </Card>
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        {/* Search Input */}
-        <div className="relative lg:col-span-7">
-          <div className="absolute inset-y-0 left-4 flex items-center text-slate-400">
-            <Search size={16} />
-          </div>
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="SEARCH_REPOSITORY_BY_NAME..."
-            className="w-full rounded-2xl border border-cyan-100 bg-white/50 py-3 pr-4 pl-12 font-mono text-xs font-bold tracking-wider transition-all outline-none focus:border-cyan-400 focus:bg-white focus:shadow-[0_0_15px_rgba(34,211,238,0.2)]"
-          />
+      </form>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Header + Searchable Popover Trigger */}
+      <div className="flex flex-col justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs sm:flex-row sm:items-center">
+        <div>
+          <h1 className="text-xl font-bold text-slate-900">
+            Confirmed Projects
+          </h1>
+          <p className="text-sm text-slate-500">
+            Kelola proyek yang tampil di portofolio beserta artikel studi kasus, label keyword, dan video demo.
+          </p>
         </div>
 
-        {/* Category Dropdown/Scroll */}
-        <div className="flex items-center gap-2 lg:col-span-5">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-cyan-100 bg-white text-cyan-500">
-            <Filter size={18} />
-          </div>
-          <div className="scrollbar-hide flex flex-1 gap-2 overflow-x-auto pb-1">
-            {categories.map((lang) => (
-              <button
-                key={lang}
-                onClick={() => setSelectedLang(lang)}
-                className={`rounded-xl px-4 py-2 text-[10px] font-black whitespace-nowrap transition-all ${
-                  selectedLang === lang
-                    ? 'bg-cyan-500 text-white shadow-md'
-                    : 'border border-cyan-50 bg-white text-slate-500 hover:border-cyan-200'
-                }`}
-              >
-                {lang?.toUpperCase()}
-              </button>
-            ))}
-          </div>
+        <div ref={popoverRef} className="relative">
+          <Button
+            type="button"
+            onClick={() => setPopoverOpen((prev) => !prev)}
+            className="gap-2 bg-indigo-600 hover:bg-indigo-700"
+          >
+            <Github size={16} />
+            Tambah Project dari Git
+            <ChevronDown size={15} />
+          </Button>
+
+          {popoverOpen && (
+            <div className="absolute right-0 z-50 mt-2 w-[340px] rounded-2xl border border-slate-200 bg-white p-3 shadow-xl sm:w-[420px]">
+              <div className="space-y-2.5">
+                <div className="relative">
+                  <Search
+                    size={14}
+                    className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-slate-400"
+                  />
+                  <Input
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    placeholder="Cari repo personal atau organisasi..."
+                    className="h-9 pl-9 text-xs"
+                    autoFocus
+                  />
+                </div>
+
+                {/* Org Filter Chips */}
+                <div className="flex flex-wrap gap-1">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedOrg(null)}
+                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium transition ${
+                      selectedOrg === null
+                        ? 'bg-slate-900 text-white'
+                        : 'border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
+                    }`}
+                  >
+                    Semua (Personal + Org)
+                  </button>
+                  {orgs.map((org) => (
+                    <button
+                      key={org.id}
+                      type="button"
+                      onClick={() => setSelectedOrg(org.login)}
+                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium transition ${
+                        selectedOrg === org.login
+                          ? 'bg-indigo-600 text-white'
+                          : 'border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
+                      }`}
+                    >
+                      {org.login}
+                    </button>
+                  ))}
+                </div>
+
+                {/* Repo List */}
+                <div className="max-h-72 space-y-1.5 overflow-y-auto pr-1">
+                  {isReposLoading ? (
+                    <p className="py-6 text-center text-xs text-slate-400">
+                      Memuat repository GitHub...
+                    </p>
+                  ) : filteredRepos.length === 0 ? (
+                    <p className="py-6 text-center text-xs text-slate-400">
+                      Tidak ada repository yang cocok.
+                    </p>
+                  ) : (
+                    filteredRepos.map((repo) => {
+                      const alreadyImported =
+                        importedRepoIds.has(repo.githubRepoId) ||
+                        importedRepoUrls.has(repo.url);
+
+                      return (
+                        <button
+                          key={repo.githubRepoId}
+                          type="button"
+                          onClick={() => openFromRepo(repo)}
+                          className="flex w-full items-start justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50/70 p-2.5 text-left transition hover:border-indigo-300 hover:bg-indigo-50/40"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-1.5">
+                              <span className="truncate text-xs font-bold text-slate-900">
+                                {repo.owner ? `${repo.owner}/${repo.name}` : repo.name}
+                              </span>
+                              {alreadyImported && (
+                                <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-100 px-1.5 py-0.5 text-[9px] font-semibold text-emerald-700">
+                                  <Check size={9} />
+                                  Imported
+                                </span>
+                              )}
+                            </div>
+                            {repo.description && (
+                              <p className="mt-0.5 line-clamp-1 text-[11px] text-slate-500">
+                                {repo.description}
+                              </p>
+                            )}
+                          </div>
+
+                          <div className="flex shrink-0 items-center gap-2 font-mono text-[10px] text-slate-500">
+                            <span>{repo.primaryLanguage}</span>
+                            <span className="inline-flex items-center gap-0.5 text-amber-600">
+                              <Star size={10} />
+                              {repo.stars}
+                            </span>
+                          </div>
+                        </button>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
         </div>
       </div>
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-        {isLoading ? (
-          <div className="col-span-full flex h-80 flex-col items-center justify-center space-y-6">
-            <div className="relative">
-              <RefreshCw className="animate-spin text-cyan-500" size={48} />
-              <div className="absolute inset-0 animate-pulse bg-cyan-500/20 blur-xl filter"></div>
-            </div>
-            <div className="text-center">
-              <p className="animate-pulse font-mono text-xs font-black tracking-[0.3em] text-slate-600">
-                DECRYPTING_GITHUB_DATA...
-              </p>
-              <p className="mt-2 text-[10px] font-bold text-slate-400">
-                Please stand by for mission briefing.
-              </p>
-            </div>
-          </div>
-        ) : filteredRepos.length > 0 ? (
-          filteredRepos.map((repo) => (
-            <RepositoryCard key={repo.githubRepoId} repo={repo} onSync={handleSyncToDb} />
-          ))
-        ) : (
-          /* Empty State jika filter tidak ketemu */
-          <div className="col-span-full flex h-64 flex-col items-center justify-center rounded-3xl border-2 border-dashed border-slate-200 bg-slate-50/50">
-            <XCircle size={48} className="mb-4 text-slate-300" />
-            <h3 className="font-mono text-sm font-bold text-slate-500 uppercase">
-              No Matching Mission Data
-            </h3>
-            <p className="text-xs text-slate-400">Try adjusting your search or category filters.</p>
-            <button
-              onClick={() => {
-                setSearchQuery('');
-                setSelectedLang('ALL');
-              }}
-              className="mt-4 text-xs font-bold text-cyan-600 uppercase underline"
+
+      {/* Confirmed Projects Grid (Hanya Project yang Sudah Dikonfirmasi) */}
+      {isProjectsLoading ? (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+          {[1, 2, 3].map((idx) => (
+            <div
+              key={idx}
+              className="h-52 animate-pulse rounded-2xl border border-slate-200 bg-white"
+            />
+          ))}
+        </div>
+      ) : projects.length === 0 ? (
+        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-white p-12 text-center">
+          <FolderGit2 className="mb-3 h-10 w-10 text-slate-300" />
+          <p className="text-sm font-medium text-slate-700">
+            Belum ada proyek yang dikonfirmasi
+          </p>
+          <p className="mt-1 text-xs text-slate-400">
+            Klik &ldquo;Tambah Project dari Git&rdquo; di kanan atas untuk memilih repository personal atau organisasi.
+          </p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+          {projects.map((project) => (
+            <div
+              key={project.id}
+              className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-xs transition hover:border-indigo-200 hover:shadow-sm"
             >
-              Reset Filters
-            </button>
-          </div>
-        )}
-      </div>
+              <div className="space-y-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <h3 className="font-bold text-slate-900">{project.titleEn}</h3>
+                    <p className="text-xs text-slate-400">{project.titleId}</p>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    {project.isFeatured && (
+                      <Badge className="bg-amber-100 text-amber-800 hover:bg-amber-100">
+                        Featured
+                      </Badge>
+                    )}
+                    <Badge
+                      variant={project.public ? 'default' : 'secondary'}
+                      className={
+                        project.public
+                          ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-100'
+                          : ''
+                      }
+                    >
+                      {project.public ? 'Public' : 'Hidden'}
+                    </Badge>
+                  </div>
+                </div>
+
+                {project.descEn && (
+                  <p className="line-clamp-2 text-xs leading-relaxed text-slate-600">
+                    {project.descEn}
+                  </p>
+                )}
+
+                {/* Label Pills */}
+                <div className="flex flex-wrap gap-1.5">
+                  {(project.keywords.length > 0
+                    ? project.keywords
+                    : project.githubTopics
+                  ).map((kw) => (
+                    <Badge
+                      key={kw}
+                      variant="outline"
+                      className="border-indigo-200 bg-indigo-50/50 font-mono text-[10px] text-indigo-700"
+                    >
+                      #{kw}
+                    </Badge>
+                  ))}
+                </div>
+
+                <div className="flex flex-wrap items-center gap-3 font-mono text-[11px] text-slate-500">
+                  <span className="inline-flex items-center gap-1">
+                    <BookOpen size={12} className="text-indigo-500" />
+                    {project.articleContent ? 'Artikel siap' : 'Belum ada artikel'}
+                  </span>
+                  {project.demoVideoUrl && (
+                    <span className="inline-flex items-center gap-1 text-emerald-600">
+                      <Video size={12} />
+                      Video Demo
+                    </span>
+                  )}
+                  <span className="inline-flex items-center gap-1">
+                    <Star size={12} className="text-amber-500" />
+                    {project.githubStars}
+                  </span>
+                </div>
+              </div>
+
+              <div className="mt-4 flex items-center justify-between border-t border-slate-100 pt-3">
+                <div className="flex items-center gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => openEditView(project)}
+                  >
+                    <Pencil size={13} className="mr-1" />
+                    Edit
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() =>
+                      updateProject({
+                        id: project.id,
+                        payload: { public: !project.public },
+                      })
+                    }
+                  >
+                    {project.public ? (
+                      <>
+                        <EyeOff size={13} className="mr-1" />
+                        Hide
+                      </>
+                    ) : (
+                      <>
+                        <Eye size={13} className="mr-1" />
+                        Show
+                      </>
+                    )}
+                  </Button>
+                </div>
+
+                <div className="flex items-center gap-1.5">
+                  {project.repoUrl && (
+                    <a
+                      href={project.repoUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-indigo-600"
+                      title="Open GitHub Repo"
+                    >
+                      <ExternalLink size={14} />
+                    </a>
+                  )}
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => deleteProject(project.id)}
+                    className="text-red-500 hover:bg-red-50 hover:text-red-600"
+                  >
+                    <Trash2 size={14} />
+                  </Button>
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 };

@@ -1,0 +1,263 @@
+'use client';
+
+import {
+  ExternalLink,
+  GitFork,
+  Github,
+  LayoutGrid,
+  Server,
+  Star,
+  User,
+} from 'lucide-react';
+import { motion } from 'motion/react';
+import Image from 'next/image';
+import { Badge } from '@/common/components/public/ui/badge';
+import { Button } from '@/common/components/public/ui/button';
+import { ArticleRenderer } from '@/common/components/public/ArticleRenderer';
+import type { SummaryProject } from '../../hooks/use-summary';
+import type { BentoSection } from './bento-center-column';
+import { ThemeToggleButton } from '../ui/theme-toggle-button';
+
+interface BentoProjectShowcaseProps {
+  projects: SummaryProject[];
+  selectedProjectId: number | null;
+  onSelectProject: (id: number) => void;
+  onSelectSection: (section: BentoSection) => void;
+  locale: string;
+}
+
+export const BentoProjectShowcase = ({
+  projects,
+  selectedProjectId,
+  onSelectProject,
+  onSelectSection,
+  locale,
+}: BentoProjectShowcaseProps) => {
+  const isEn = locale === 'en';
+  const activeProject =
+    projects.find((p) => p.id === selectedProjectId) ?? projects[0] ?? null;
+
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.14, ease: 'easeOut' }}
+      style={{
+        filter: 'drop-shadow(0 6px 18px rgba(15, 23, 42, 0.06))',
+        transform: 'translateZ(0)',
+      }}
+      className="flex min-h-[480px] lg:col-span-8 lg:h-full lg:min-h-0"
+    >
+      <div className="cutout-top-left flex h-full w-full flex-col justify-between gap-4 overflow-hidden rounded-[28px] bg-white/95 p-4 sm:p-6 dark:bg-slate-900/95">
+      {/* Header Bar: boundary line sits below cutout height, content starts strictly below */}
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200/90 pb-4 lg:min-h-[84px] lg:pl-32 dark:border-slate-800">
+        <div className="min-w-0">
+          <span className="inline-block rounded-full border border-blue-200 bg-blue-50 px-2.5 py-0.5 font-mono text-[10px] font-bold tracking-wider text-blue-700 uppercase dark:border-blue-800 dark:bg-blue-950/70 dark:text-blue-300">
+            {activeProject?.githubLanguage ?? activeProject?.status ?? 'PORTFOLIO PROJECT'}
+          </span>
+          <h2 className="mt-1 truncate text-xl font-extrabold text-slate-900 sm:text-2xl dark:text-slate-100">
+            {activeProject
+              ? isEn
+                ? activeProject.titleEn
+                : activeProject.titleId
+              : isEn
+                ? 'No Projects'
+                : 'Belum Ada Proyek'}
+          </h2>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <ThemeToggleButton label={isEn ? 'Toggle theme' : 'Ganti tema'} />
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => onSelectSection('tentang')}
+            className="rounded-full text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+          >
+            <User size={13} className="mr-1.5 text-blue-600 dark:text-blue-400" />
+            {isEn ? 'About' : 'Tentang'}
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => onSelectSection('beranda')}
+            className="rounded-full bg-slate-900 text-xs text-white hover:bg-blue-600 dark:bg-blue-600 dark:hover:bg-blue-500"
+          >
+            <LayoutGrid size={13} className="mr-1.5" />
+            {isEn ? 'Home' : 'Beranda'}
+          </Button>
+        </div>
+      </div>
+
+      {/* Main Project Details */}
+      {activeProject ? (
+        <div className="grid min-h-0 flex-1 grid-cols-1 items-center gap-5 lg:grid-cols-12">
+          <div className="group relative h-52 overflow-hidden rounded-[22px] border border-slate-200 bg-slate-100 sm:h-60 lg:col-span-5 lg:h-full lg:min-h-[240px] dark:border-slate-800 dark:bg-slate-950">
+            {activeProject.imageUrl ? (
+              <Image
+                src={activeProject.imageUrl}
+                alt={isEn ? activeProject.titleEn : activeProject.titleId}
+                fill
+                sizes="(max-width: 1024px) 100vw, 35vw"
+                className="object-cover transition-transform duration-700 group-hover:scale-105"
+              />
+            ) : (
+              <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-slate-100 to-blue-50 text-slate-300">
+                <Server size={48} />
+              </div>
+            )}
+            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-900/75 via-slate-900/15 to-transparent" />
+            <div className="absolute inset-x-4 bottom-3.5 flex items-center justify-between text-white">
+              <div className="flex items-center gap-3 font-mono text-xs">
+                <span className="flex items-center gap-1">
+                  <Star size={12} className="text-amber-400" />
+                  {activeProject.githubStars}
+                </span>
+                <span className="flex items-center gap-1">
+                  <GitFork size={12} className="text-blue-300" />
+                  {activeProject.githubForks}
+                </span>
+              </div>
+              {activeProject.githubLanguage && (
+                <span className="rounded-full border border-white/20 bg-black/40 px-2.5 py-0.5 font-mono text-[10px]">
+                  {activeProject.githubLanguage}
+                </span>
+              )}
+            </div>
+          </div>
+
+          <div className="flex h-full min-h-0 flex-col justify-between gap-4 py-1 lg:col-span-7">
+            <div className="custom-scrollbar space-y-4 overflow-y-auto pr-1">
+              <div className="flex flex-wrap gap-1.5">
+                {activeProject.techStack.map((tech) => (
+                  <Badge
+                    key={tech.id}
+                    variant="secondary"
+                    className="border border-blue-100 bg-blue-50 font-mono text-[10px] text-blue-700 dark:border-blue-900 dark:bg-blue-950/70 dark:text-blue-300"
+                  >
+                    {tech.name}
+                  </Badge>
+                ))}
+                {(activeProject.keywords ?? []).map((kw) => (
+                  <Badge
+                    key={kw}
+                    variant="outline"
+                    className="border-indigo-200 bg-indigo-50/70 font-mono text-[10px] text-indigo-700 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300"
+                  >
+                    #{kw}
+                  </Badge>
+                ))}
+                {activeProject.githubTopics.map((topic) => (
+                  <Badge
+                    key={topic}
+                    variant="outline"
+                    className="font-mono text-[10px] text-slate-600 dark:border-slate-700 dark:text-slate-300"
+                  >
+                    #{topic}
+                  </Badge>
+                ))}
+              </div>
+
+              <p className="text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+                {(isEn ? activeProject.descEn : activeProject.descId) ||
+                  (isEn
+                    ? 'No description provided for this project.'
+                    : 'Belum ada deskripsi untuk proyek ini.')}
+              </p>
+
+              {/* Video Demo Player */}
+              {activeProject.demoVideoUrl && (
+                <div className="overflow-hidden rounded-2xl border border-slate-200 bg-slate-950 dark:border-slate-700">
+                  {activeProject.demoVideoUrl.includes('youtube.com') ||
+                  activeProject.demoVideoUrl.includes('youtu.be') ? (
+                    <iframe
+                      src={activeProject.demoVideoUrl
+                        .replace('watch?v=', 'embed/')
+                        .replace('youtu.be/', 'www.youtube.com/embed/')}
+                      title={`${activeProject.titleEn} demo video`}
+                      className="aspect-video w-full"
+                      allowFullScreen
+                    />
+                  ) : (
+                    <video
+                      src={activeProject.demoVideoUrl}
+                      controls
+                      className="aspect-video w-full"
+                    />
+                  )}
+                </div>
+              )}
+
+              {/* Artikel Studi Kasus Proyek */}
+              {activeProject.articleContent && (
+                <div className="border-t border-slate-100 pt-3 dark:border-slate-800">
+                  <ArticleRenderer content={activeProject.articleContent} />
+                </div>
+              )}
+
+              <div className="flex flex-wrap gap-2 pt-2">
+                {activeProject.demoUrl && (
+                  <Button
+                    asChild
+                    size="sm"
+                    className="rounded-full bg-blue-600 hover:bg-blue-700"
+                  >
+                    <a
+                      href={activeProject.demoUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <ExternalLink size={13} className="mr-1.5" />
+                      Live Demo
+                    </a>
+                  </Button>
+                )}
+                {activeProject.repoUrl && (
+                  <Button
+                    asChild
+                    variant="outline"
+                    size="sm"
+                    className="rounded-full dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                  >
+                    <a
+                      href={activeProject.repoUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      <Github size={13} className="mr-1.5" />
+                      Repository
+                    </a>
+                  </Button>
+                )}
+              </div>
+            </div>
+
+            {/* Project Selector Strip */}
+            <div className="flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+              {projects.map((proj, idx) => (
+                <button
+                  key={proj.id}
+                  type="button"
+                  onClick={() => onSelectProject(proj.id)}
+                  className={`rounded-full px-3 py-1 font-mono text-[11px] font-semibold transition ${
+                    proj.id === activeProject.id
+                      ? 'bg-blue-600 text-white shadow-xs'
+                      : 'border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
+                  }`}
+                >
+                  0{idx + 1}. {(isEn ? proj.titleEn : proj.titleId).split(' ')[0]}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-1 items-center justify-center text-sm text-slate-400">
+          {isEn ? 'No public projects published yet.' : 'Belum ada proyek publik.'}
+        </div>
+      )}
+      </div>
+    </motion.div>
+  );
+};

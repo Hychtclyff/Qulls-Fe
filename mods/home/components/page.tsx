@@ -1,125 +1,216 @@
 'use client';
 
-import { LayoutGrid, Briefcase, Languages } from 'lucide-react';
-
-// Import Shadcn UI Components
-import { Avatar, AvatarImage, AvatarFallback } from '@/common/components/public/ui/avatar';
-import { Separator } from '@/common/components/public/ui/separator';
-
-import { BackgroundAmbience } from './shared/background-ambience';
-import { MainProfile } from './shared/main-profile';
-import { Educations } from './shared/educations';
-import { Certifications } from './shared/certifications';
-import { Experiences } from './shared/experience';
-import { Projects } from './shared/projects';
-import { TechStack } from './shared/techStack';
+import { useEffect, useState } from 'react';
+import { AlertCircle, FolderGit2 } from 'lucide-react';
+import { AnimatePresence, MotionConfig, motion } from 'motion/react';
+import { useLocale } from 'next-intl';
+import { usePathname, useRouter } from 'next/navigation';
 import { Button } from '@/common/components/public/ui/button';
+import { BackgroundAmbience } from './shared/background-ambience';
+import { BentoLeftColumn } from './shared/bento-left-column';
+import { BentoCenterColumn, type BentoSection } from './shared/bento-center-column';
+import { BentoRightColumn } from './shared/bento-right-column';
+import { BentoProjectShowcase } from './shared/bento-project-showcase';
+import { useSummary } from '../hooks/use-summary';
+import { visitorLogsApi } from '@/mods/admin/services/visitorLogs.service';
 
 export default function Portfolio() {
-  const scrollToSection = (id: string) => {
-    const element = document.getElementById(id);
-    if (element) {
-      element.scrollIntoView({
-        behavior: 'smooth',
-        block: 'start',
-      });
+  const locale = useLocale();
+  const router = useRouter();
+  const pathname = usePathname();
+  const [activeSection, setActiveSection] = useState<BentoSection>('beranda');
+  const [selectedProjectId, setSelectedProjectId] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || process.env.NODE_ENV === 'test') {
+      return;
     }
+    const trackKey = `qulls_tracked_${pathname || '/'}`;
+    if (window.sessionStorage.getItem(trackKey)) {
+      return;
+    }
+    window.sessionStorage.setItem(trackKey, '1');
+    void visitorLogsApi
+      .track({
+        path: pathname || '/',
+        referrer: document.referrer || null,
+        locale,
+      })
+      .catch(() => undefined);
+  }, [pathname, locale]);
+
+  const {
+    profile,
+    skills,
+    projects,
+    experiences,
+    education,
+    certifications,
+    isLoading,
+    isError,
+    refetch,
+  } = useSummary();
+
+  const handleToggleLocale = () => {
+    const nextLocale = locale === 'id' ? 'en' : 'id';
+    const currentPath = pathname || `/${locale}`;
+    const segments = currentPath.split('/');
+    if (segments[1] === 'id' || segments[1] === 'en') {
+      segments[1] = nextLocale;
+      router.push(segments.join('/') || `/${nextLocale}`);
+      return;
+    }
+    router.push(`/${nextLocale}`);
   };
 
+  const handleSelectProject = (projectId: number) => {
+    setSelectedProjectId(projectId);
+    setActiveSection('proyek');
+  };
+
+  const isEn = locale === 'en';
+  const showLeftCol = activeSection !== 'proyek';
+  const showCenterCol = activeSection !== 'proyek';
+  const showProjectShowcase = activeSection === 'proyek';
+  const showRightCol = activeSection === 'beranda' || activeSection === 'proyek';
+  const isCenterExpanded =
+    activeSection === 'tentang' ||
+    activeSection === 'pencapaian' ||
+    activeSection === 'kontak';
+
+  const initials = profile?.fullName
+    ? profile.fullName
+        .split(/\s+/)
+        .map((part) => part[0])
+        .slice(0, 2)
+        .join('')
+        .toUpperCase()
+    : 'YA';
+
   return (
-    <div className="relative min-h-screen overflow-x-hidden bg-[#fcfcfc] pb-24 font-sans text-slate-800 selection:bg-blue-100 selection:text-blue-900">
-      <BackgroundAmbience />
+    <MotionConfig reducedMotion="user">
+      <div className="relative flex min-h-screen w-full flex-col overflow-x-hidden bg-[#fcfcfc] p-3 font-sans text-slate-800 transition-colors selection:bg-blue-100 selection:text-blue-900 sm:p-4 lg:h-screen lg:overflow-hidden lg:p-5 dark:bg-[#070b14] dark:text-slate-100 dark:selection:bg-blue-900/60 dark:selection:text-blue-100">
+        <BackgroundAmbience />
 
-      <div className="fixed top-6 right-0 left-0 z-50 flex justify-center px-4">
-        <nav className="group relative flex w-full max-w-3xl items-center justify-between gap-6 overflow-hidden rounded-full border border-slate-200/60 bg-white/90 py-2.5 pr-2 pl-5 shadow-xl shadow-slate-200/20 backdrop-blur-xl transition-all hover:border-blue-200/50">
-          <div className="absolute top-0 left-0 h-[2px] w-full bg-gradient-to-r from-blue-400 via-emerald-400 to-blue-400 opacity-50"></div>
-
-          <div className="flex items-center gap-2.5">
-            <Avatar className="h-9 w-9 shadow-lg ring-1 shadow-slate-200 ring-slate-100">
-              <AvatarImage
-                src="https://4hb5g34gc9.ufs.sh/f/CacFL4EqKm1Se3GErAmOx3k26t5iKNzZofC0GcwEpHXTYJhL"
-                alt="Logo Yudriqul"
-                className="object-cover"
-              />
-              <AvatarFallback className="bg-gradient-to-br from-slate-800 to-slate-900 text-xs font-bold text-white">
-                YA
-              </AvatarFallback>
-            </Avatar>
-
-            <div className="flex flex-col">
-              <span className="text-sm leading-none font-bold tracking-tight text-slate-800">
-                Yudriqul<span className="text-blue-500">.io</span>
-              </span>
-              <span className="mt-0.5 font-mono text-[9px] tracking-wider text-slate-400 uppercase">
-                System Architect
-              </span>
-            </div>
-          </div>
-
-          <div className="hidden items-center gap-1 rounded-full border border-slate-100 bg-slate-50/80 p-1 md:flex">
-            {[
-              { key: 'home', label: 'Home', icon: LayoutGrid },
-              { key: 'experience', label: 'Experience', icon: Briefcase },
-            ].map((item) => (
-              <Button
-                key={item.key}
-                variant="ghost"
-                size="sm"
-                onClick={() => scrollToSection(item.key)}
-                className="group/btn h-8 rounded-full px-4 text-xs font-semibold text-slate-500 transition-all hover:bg-white hover:text-slate-900 hover:shadow-sm"
-              >
-                <item.icon
-                  size={14}
-                  className="mr-2 transition-colors group-hover/btn:text-blue-600"
-                />
-                <span className="hidden sm:inline">{item.label}</span>
+        <main className="relative z-10 mx-auto flex h-full w-full max-w-[1536px] flex-1 flex-col">
+          {isError ? (
+            <div className="m-auto flex max-w-md flex-col items-center justify-center gap-3 rounded-3xl border border-red-200 bg-white/95 p-8 text-center shadow-sm dark:border-red-900/60 dark:bg-slate-900/95">
+              <AlertCircle className="h-6 w-6 text-red-500" />
+              <p className="text-sm font-medium text-red-700 dark:text-red-300">
+                {isEn
+                  ? 'Failed to load portfolio data from server.'
+                  : 'Gagal memuat data portofolio dari server.'}
+              </p>
+              <Button variant="outline" size="sm" onClick={() => refetch()}>
+                {isEn ? 'Retry' : 'Coba Lagi'}
               </Button>
-            ))}
-          </div>
+            </div>
+          ) : (
+            <div className="relative grid h-full flex-1 grid-cols-1 items-stretch gap-4 lg:grid-cols-12">
+              {/* Left Column: Identity & GitHub/GitLab */}
+              {showLeftCol && (
+                <BentoLeftColumn
+                  profile={profile}
+                  projects={projects}
+                  locale={locale}
+                  isLoading={isLoading}
+                />
+              )}
 
-          <div className="flex items-center pr-1">
-            <Button
-              variant="outline"
-              size="sm"
-              className="group h-9 rounded-full border-slate-200 bg-white px-3 text-[11px] font-bold text-slate-600 shadow-sm transition-all hover:-translate-y-0.5 hover:border-blue-300 hover:bg-slate-50 hover:text-blue-600 hover:shadow-md"
-              onClick={() => alert('Fitur multi-bahasa akan segera hadir!')}
-            >
-              <Languages
-                size={14}
-                className="mr-1.5 text-slate-400 transition-colors group-hover:text-blue-500"
-              />
-              <span className="tracking-widest uppercase">ID</span>
-            </Button>
-          </div>
-        </nav>
+              {/* Mini Corner Card Top-Left: Visible in Project Mode (8-col Showcase + 4-col Right) */}
+              <AnimatePresence>
+                {showProjectShowcase && (
+                  <motion.button
+                    key="left-mini-corner"
+                    type="button"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 0.14, ease: 'easeOut' }}
+                    onClick={() => setActiveSection('beranda')}
+                    title={isEn ? 'Back to Profile & Bento' : 'Kembali ke Profil & Beranda'}
+                    className="group fixed top-4 left-4 z-30 hidden h-[74px] w-[78px] flex-col items-center justify-center gap-1 rounded-[24px] border border-blue-200 bg-white shadow-lg hover:border-blue-400 hover:bg-blue-50 lg:absolute lg:top-0 lg:left-0 lg:flex dark:border-slate-700/80 dark:bg-slate-900 dark:hover:border-blue-500 dark:hover:bg-slate-800"
+                  >
+                    <div className="relative flex h-9 w-9 items-center justify-center rounded-full border border-blue-200 bg-blue-50 font-mono text-xs font-bold text-blue-700 dark:border-blue-800 dark:bg-blue-950/80 dark:text-blue-300">
+                      {initials}
+                      <span className="absolute -right-0.5 -bottom-0.5 h-2.5 w-2.5 rounded-full border-2 border-white bg-emerald-500 dark:border-slate-900" />
+                    </div>
+                    <span className="font-mono text-[9px] font-bold tracking-tight text-slate-600 group-hover:text-blue-700 dark:text-slate-300 dark:group-hover:text-blue-300">
+                      {isEn ? 'Profile' : 'Profil'}
+                    </span>
+                  </motion.button>
+                )}
+              </AnimatePresence>
+
+              {/* Center Column: SAO HUD Navigation & Dynamic Content */}
+              {showCenterCol && (
+                <BentoCenterColumn
+                  activeSection={activeSection}
+                  onSelectSection={setActiveSection}
+                  locale={locale}
+                  profile={profile}
+                  skills={skills}
+                  projects={projects}
+                  experiences={experiences}
+                  education={education}
+                  certifications={certifications}
+                  isLoading={isLoading}
+                />
+              )}
+
+              {/* Project Showcase (8-col with cutout-top-left, side-by-side with 4-col Right Column) */}
+              {showProjectShowcase && (
+                <BentoProjectShowcase
+                  projects={projects}
+                  selectedProjectId={selectedProjectId}
+                  onSelectProject={setSelectedProjectId}
+                  onSelectSection={setActiveSection}
+                  locale={locale}
+                />
+              )}
+
+              {/* Mini Corner Card Top-Right: Visible when Center Column expands to 9 cols */}
+              <AnimatePresence>
+                {isCenterExpanded && (
+                  <motion.button
+                    key="right-mini-corner"
+                    type="button"
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    transition={{ duration: 0.14, ease: 'easeOut' }}
+                    onClick={() => setActiveSection('proyek')}
+                    title={isEn ? 'Open Full-Width Projects' : 'Buka Showcase Proyek Full-Width'}
+                    className="group fixed top-4 right-4 z-30 hidden h-[74px] w-[78px] flex-col items-center justify-center gap-1 rounded-[24px] border border-blue-200 bg-gradient-to-br from-blue-50 via-white to-indigo-50 shadow-lg hover:border-blue-400 lg:absolute lg:top-0 lg:right-0 lg:flex dark:border-slate-700/80 dark:from-slate-900 dark:via-slate-900 dark:to-indigo-950/80 dark:hover:border-blue-500"
+                  >
+                    <div className="flex h-8 w-8 items-center justify-center rounded-xl border border-blue-200 bg-blue-100/70 text-blue-700 transition group-hover:scale-110 dark:border-blue-800 dark:bg-blue-950/80 dark:text-blue-300">
+                      <FolderGit2 size={16} />
+                    </div>
+                    <span className="font-mono text-[9px] font-bold tracking-tight text-blue-700 dark:text-blue-300">
+                      {isEn ? 'Projects' : 'Proyek'}
+                    </span>
+                  </motion.button>
+                )}
+              </AnimatePresence>
+
+              {/* Right Column: Stays visible in BOTH Beranda and Project Mode */}
+              {showRightCol && (
+                <BentoRightColumn
+                  onSelectSection={setActiveSection}
+                  onSelectProject={handleSelectProject}
+                  onToggleLocale={handleToggleLocale}
+                  locale={locale}
+                  profile={profile}
+                  projects={projects}
+                  certifications={certifications}
+                  education={education}
+                  isLoading={isLoading}
+                />
+              )}
+            </div>
+          )}
+        </main>
       </div>
-
-      <main className="relative z-10 mx-auto max-w-6xl px-6 pt-28">
-        <div id="home" className="mb-6 grid grid-cols-1 items-stretch gap-4 md:grid-cols-12">
-          <MainProfile />
-
-          <TechStack />
-
-          <Educations />
-
-          <Certifications />
-
-          <Experiences />
-
-          <Projects />
-        </div>
-
-        <div className="mt-12 flex flex-col items-center justify-center space-y-6 py-8 text-center">
-          <Separator className="w-full max-w-xs bg-slate-200" />
-
-          <div className="flex flex-col items-center gap-4">
-            <div className="h-1 w-10 rounded-full bg-gradient-to-r from-blue-400 to-indigo-500"></div>
-            <p className="text-xs font-medium tracking-wider text-slate-400 uppercase">
-              © {new Date().getFullYear()} Yudriqul Aulia. All Rights Reserved.
-            </p>
-          </div>
-        </div>
-      </main>
-    </div>
+    </MotionConfig>
   );
 }

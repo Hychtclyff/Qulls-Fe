@@ -1,23 +1,45 @@
-import { AxiosError } from 'axios';
+import axios from 'axios';
 import { toast } from 'sonner';
 import { AlertCircle } from 'lucide-react';
 import React from 'react';
+import { ApiErrorResponse, ApiValidationError } from '@/common/types/api';
+import { ApiClientError } from '@/lib/api/interceptor';
 
-export interface ApiErrorResponse {
-  status: 'fail' | 'error';
-  type: string;
-  message: string;
+export type { ApiErrorResponse, ApiValidationError };
+
+function formatErrorDescription(
+  message: string,
+  errors?: ApiValidationError[],
+): string {
+  if (!errors || errors.length === 0) {
+    return message;
+  }
+
+  const fieldDetails = errors
+    .map((item) => (item.field ? `${item.field}: ${item.message}` : item.message))
+    .join(', ');
+
+  return `${message} — ${fieldDetails}`;
 }
 
-export const handleApiError = (error: unknown, title: string = 'Protocol Error') => {
-  const axiosError = error as AxiosError<ApiErrorResponse>;
+export const handleApiError = (error: unknown, title: string = 'Protocol Error'): void => {
+  let message = 'Internal Server Error';
+  let errors: ApiValidationError[] | undefined;
 
-  const serverMessage = axiosError.response?.data?.message || 'Internal Server Error';
+  if (error instanceof ApiClientError) {
+    message = error.message || message;
+    errors = error.errors ?? error.data?.errors;
+  } else if (axios.isAxiosError<ApiErrorResponse>(error)) {
+    message = error.response?.data?.message || error.message || message;
+    errors = error.response?.data?.errors;
+  } else if (error instanceof Error) {
+    message = error.message || message;
+  }
 
-  console.error(`[${title}]:`, axiosError.response?.data || error);
+  const description = formatErrorDescription(message, errors);
 
   toast.error(title, {
-    description: serverMessage,
+    description,
     icon: React.createElement(AlertCircle, { className: 'h-4 w-4 text-red-500' }),
     duration: 5000,
   });

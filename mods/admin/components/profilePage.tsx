@@ -1,10 +1,9 @@
+'use client';
+
 import { toast } from 'sonner';
-import { Shield, AlertTriangle, Loader2, AlertCircle } from 'lucide-react';
 import { ProfilePayload } from '../services/profile.service';
 import { ProfileForm } from './shared/profileForm';
 import { useProfile } from '../hooks/useProfile';
-import { AxiosError } from 'axios';
-import { ApiErrorResponse } from '@/common/types/api';
 import { handleApiError } from '@/common/utils/error-handler';
 
 const ProfilePageSkeleton = () => (
@@ -70,7 +69,7 @@ export const ProfilePage = () => {
     try {
       if (!confirm('WARNING: Permanent data purge. Are you sure?')) return;
 
-      await actions.destroy(1);
+      await actions.destroyAsync(1);
       toast.success('Identity Purged', {
         description: 'Operator data has been removed from system.',
       });

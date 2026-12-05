@@ -7,11 +7,11 @@ export interface RepoData {
   description: string;
   url: string;
   homepage: string;
-  stars: 0;
+  stars: number;
   primaryLanguage: string;
-  allLanguages: [string];
-  topics: [string];
-  lastPushed: Date;
+  allLanguages: string[];
+  topics: string[];
+  lastPushed: string | null;
   forks: number;
 }
 
@@ -30,7 +30,25 @@ export interface ListOrg {
   url: string;
 }
 
+export interface ContributionDay {
+  date: string;
+  count: number;
+  level: 0 | 1 | 2 | 3 | 4;
+}
+
+export interface GithubContributionsResponse {
+  source: 'github' | 'gitlab' | 'fallback';
+  username: string;
+  totalContributions: number;
+  days: ContributionDay[];
+}
+
 export const repositoryApi = {
+  getAllAccessible: async (): Promise<Repository> => {
+    const response = await apiClient.get(API_ENDPOINT.REPOSITORY + '/all');
+    return response.data.data;
+  },
+
   getPersonaRepo: async (): Promise<Repository> => {
     const response = await apiClient.get(API_ENDPOINT.REPOSITORY + '/Hychtclyff?type=user');
     return response.data.data;
@@ -40,8 +58,19 @@ export const repositoryApi = {
     const response = await apiClient.get(API_ENDPOINT.REPOSITORY + `/${nameOrg}?type=org`);
     return response.data.data;
   },
+
   getListOrg: async (): Promise<ListOrg[]> => {
     const response = await apiClient.get(API_ENDPOINT.REPOSITORY + `/orgs`);
+    return response.data.data;
+  },
+
+  getContributions: async (): Promise<GithubContributionsResponse> => {
+    const response = await apiClient.get(API_ENDPOINT.REPOSITORY + '/contributions');
+    return response.data.data;
+  },
+
+  getGitlabContributions: async (): Promise<GithubContributionsResponse> => {
+    const response = await apiClient.get(API_ENDPOINT.REPOSITORY + '/gitlab/contributions');
     return response.data.data;
   },
 };

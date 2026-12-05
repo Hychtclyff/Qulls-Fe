@@ -1,160 +1,149 @@
 import { useQuery } from "@tanstack/react-query";
 import { fetchSummary } from "../services/summary.service";
 
-// 1. Definisi Tipe Data (Sesuaikan dengan Schema Backend)
-// 1. Shared / Common Types
-export interface BaseEntity {
+export interface SummarySocialLink {
   id: number;
-  createdAt?: string; // Optional karena tidak selalu dipakai di UI
-  updatedAt?: string;
-}
-
-// 2. Sub-Components
-export interface SocialLink extends BaseEntity {
   profileId: number;
   name: string;
-  handle: string;
+  handle: string | null;
   url: string;
   iconName: string;
-  bgColor?: string;
-  textColor?: string;
+  bgColor: string | null;
 }
 
-export interface Skill extends BaseEntity {
-  name: string;
-  category: string; // Bisa diperjelas jadi union type: 'frontend' | 'backend' | 'tools' | string;
-  iconUrl?: string | null;
-}
-
-// 3. Main Components
-export interface Profile extends BaseEntity {
+export interface SummaryProfile {
+  id: number;
   fullName: string;
   roleId: string;
   roleEn: string;
-  level: string;
-  email: string;
-  imageUrl: string | null;
-  resumeUrl?: string | null;
-  locationId: string;
-  locationEn: string | null;
+  level: string | null;
   aboutId: string | null;
   aboutEn: string | null;
-  isAvailable?: boolean;
-  socialLinks: SocialLink[]; // Relasi Nested
+  imageUrl: string | null;
+  email: string;
+  location: string | null;
+  cvUrl: string | null;
+  createdAt: string;
+  updatedAt: string;
+  socialLinks: SummarySocialLink[];
 }
 
-export interface Service extends BaseEntity {
-  profileId: number;
-  serviceKey: string;
-  iconName: string;
-  colorClass?: string;
-  bgClass?: string;
-  descId: string;
-  descEn: string;
+export interface SummarySkill {
+  id: number;
+  name: string;
+  categoryId: number | null;
+  category: string;
+  iconName: string | null;
+  imageUrl: string | null;
+  proficiency: number;
 }
 
-export interface Project extends BaseEntity {
-  profileId: number;
+export interface SummaryProject {
+  id: number;
   titleId: string;
   titleEn: string;
-  descId: string;
-  descEn: string;
+  descId: string | null;
+  descEn: string | null;
+  articleContent?: string | null;
+  keywords?: string[];
   imageUrl: string | null;
-  projectUrl: string | null;
+  demoUrl: string | null;
+  demoVideoUrl?: string | null;
   repoUrl: string | null;
-  statLabelId?: string | null;
-  statLabelEn?: string | null;
-  statValue?: string | null;
-  sortOrder?: number;
-
-  // Array yang sudah di-clean (flattened)
-  techStack: Skill[];
+  experienceId: number | null;
+  developmentMethods: string[];
+  githubRepoId: string | null;
+  githubStars: number;
+  githubForks: number;
+  githubLanguage: string | null;
+  githubTopics: string[];
+  lastPushedAt: string | null;
+  isOpenSource: boolean;
+  status: string;
+  progress: number;
+  priority: string;
+  isFeatured: boolean;
+  public: boolean;
+  createdAt: string;
+  updatedAt: string;
+  techStack: SummarySkill[];
 }
 
-export interface Experience extends BaseEntity {
-  profileId: number;
+export interface SummaryExperience {
+  id: number;
   company: string;
   roleId: string;
   roleEn: string;
   period: string;
-  jobType: string; // 'full_time' | 'contract' | 'freelance'
+  jobType: string | null;
+  logoUrl: string | null;
   descId: string | null;
   descEn: string | null;
-  location?: string | null;
-  certificationId?: number | null;
-  projectId?: number | null;
+  createdAt: string;
+  updatedAt: string;
 }
 
-export interface Education extends BaseEntity {
-  profileId: number;
+export interface SummaryEducation {
+  id: number;
   school: string;
   degreeId: string;
   degreeEn: string;
-  period: string;
+  logoUrl: string | null;
+  period: string | null;
   descId: string | null;
   descEn: string | null;
+  researchUrl: string | null;
+  createdAt: string;
+  updatedAt: string;
 }
 
-export interface Certification extends BaseEntity {
-  profileId: number;
+export interface SummaryCertification {
+  id: number;
   name: string;
+  issuerId: number | null;
   issuer: string;
-  year: string;
+  year: string | null;
+  url: string | null;
   imageUrl: string | null;
-  credentialUrl?: string | null;
+  credentialId: string | null;
   descId: string | null;
   descEn: string | null;
-  credentialId: number;
 }
 
-// 4. Response Type (Wrapper)
 export interface SummaryData {
-  profile: Profile;
-  services: Service[];
-  skills: Skill[];
-  projects: Project[];
-  experiences: Experience[];
-  education: Education[];
-  certifications: Certification[];
+  profile: SummaryProfile;
+  services: unknown[];
+  skills: SummarySkill[];
+  projects: SummaryProject[];
+  experiences: SummaryExperience[];
+  education: SummaryEducation[];
+  certifications: SummaryCertification[];
 }
 
-export interface ApiResponse<T> {
+export interface SummaryApiResponse {
   success: boolean;
   message: string;
-  data: T;
+  data: SummaryData;
 }
 
-// interface ApiResponse {
-//   success: boolean;
-//   message: string;
-//   data: SummaryData;
-// }
-
 export const useSummary = () => {
-  const query = useQuery({
+  const query = useQuery<SummaryApiResponse, Error, SummaryData>({
     queryKey: ["summary"],
     queryFn: fetchSummary,
-    staleTime: 1000 * 60 * 5, // 5 Menit
-
-    // 2. Fitur 'select': Mengambil hanya bagian 'data' dari response JSON
-    // Ini mencegah kita menulis 'data?.data?.profile' di komponen
+    staleTime: 0,
     select: (response) => response.data,
   });
 
   return {
     ...query,
-    // 3. Fallback Data (Agar tidak error saat loading/undefined)
-    // Karena sudah pakai 'select', kita bisa akses langsung query.data (yang isinya SummaryData)
     profile: query.data?.profile,
-    socialLinks: query.data?.profile?.socialLinks ?? [], // Social link ada di dalam profile
+    socialLinks: query.data?.profile?.socialLinks ?? [],
     skills: query.data?.skills ?? [],
-    projects: query.data?.projects ?? [], // Backend mengembalikan 'projects', bukan 'featuredProjects'
+    projects: query.data?.projects ?? [],
     experiences: query.data?.experiences ?? [],
     education: query.data?.education ?? [],
     certifications: query.data?.certifications ?? [],
     services: query.data?.services ?? [],
-
-    // Helper boolean
     isLoading: query.isLoading,
     isError: query.isError,
   };
