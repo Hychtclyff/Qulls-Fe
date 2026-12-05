@@ -1,24 +1,30 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import {
   CheckCircle2,
   Copy,
   Database,
+  Download,
   Globe,
   Play,
   RefreshCw,
   Server,
   ShieldCheck,
   Terminal,
+  Upload,
   XCircle,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Badge } from '@/common/components/public/ui/badge';
 import { Button } from '@/common/components/public/ui/button';
 import { handleApiError } from '@/common/utils/error-handler';
-import { systemApi, type MigrationResultDTO } from '../services/system.service';
+import {
+  systemApi,
+  type ImportConfigPayload,
+  type MigrationResultDTO,
+} from '../services/system.service';
 
 function formatUptime(seconds: number): string {
   const h = Math.floor(seconds / 3600);
@@ -32,6 +38,8 @@ function formatUptime(seconds: number): string {
 export const SystemConfigPage = () => {
   const [migrationResult, setMigrationResult] =
     useState<MigrationResultDTO | null>(null);
+  const [includeSecretsOnExport, setIncludeSecretsOnExport] = useState(true);
+  const importInputRef = useRef<HTMLInputElement | null>(null);
 
   const {
     data: healthData,
@@ -83,6 +91,71 @@ export const SystemConfigPage = () => {
     },
     onError: (err) => handleApiError(err, 'Gagal menjalankan cron job'),
   });
+
+  const exportConfigMutation = useMutation({
+    mutationFn: (includeSecrets: boolean) =>
+      systemApi.exportConfig(includeSecrets),
+    onSuccess: (data) => {
+      const dateStr = new Date().toISOString().slice(0, 10);
+      const blob = new Blob([JSON.stringify(data, null, 2)], {
+        type: 'application/json',
+      });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = `qulls-config-${dateStr}.json`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      URL.revokeObjectURL(url);
+      toast.success(
+        `Export ${data.integrations.length} konfigurasi integrasi berhasil`,
+      );
+    },
+    onError: (err) => handleApiError(err, 'Gagal export konfigurasi'),
+  });
+
+  const importConfigMutation = useMutation({
+    mutationFn: (payload: ImportConfigPayload) =>
+      systemApi.importConfig(payload),
+    onSuccess: (res) => {
+      toast.success(
+        `Berhasil import ${res.importedCount} konfigurasi (${res.providers.join(', ')})`,
+      );
+      void refetchConfig();
+      void refetchHealth();
+    },
+    onError: (err) => handleApiError(err, 'Gagal import konfigurasi'),
+  });
+
+  const handleImportFileChange = async (
+    event: React.ChangeEvent<HTMLInputElement>,
+  ) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text) as Partial<ImportConfigPayload>;
+      if (
+        !parsed ||
+        !Array.isArray(parsed.integrations) ||
+        parsed.integrations.length === 0
+      ) {
+        toast.error(
+          'Format JSON tidak valid: field "integrations" tidak ditemukan atau kosong',
+        );
+        return;
+      }
+      importConfigMutation.mutate({
+        version: parsed.version,
+        integrations: parsed.integrations,
+      });
+    } catch {
+      toast.error('File JSON tidak valid atau gagal dibaca');
+    }
+  };
 
   const handleCopyText = async (text: string, label: string) => {
     try {
@@ -418,7 +491,50 @@ export const SystemConfigPage = () => {
           </div>
 
           {configData && (
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-700">
+                <input
+                  type="checkbox"
+                  checked={includeSecretsOnExport}
+                  onChange={(e) => setIncludeSecretsOnExport(e.target.checked)}
+                  className="h-3.5 w-3.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                />
+                Sertakan API Key
+              </label>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={exportConfigMutation.isPending}
+                onClick={() =>
+                  exportConfigMutation.mutate(includeSecretsOnExport)
+                }
+              >
+                <Download size={13} className="mr-1.5" />
+                {exportConfigMutation.isPending
+                  ? 'Exporting...'
+                  : 'Export Config (.json)'}
+              </Button>
+              <input
+                ref={importInputRef}
+                type="file"
+                accept="application/json,.json"
+                onChange={(e) => void handleImportFileChange(e)}
+                className="hidden"
+              />
+              <Button
+                type="button"
+                variant="default"
+                size="sm"
+                disabled={importConfigMutation.isPending}
+                onClick={() => importInputRef.current?.click()}
+                className="bg-indigo-600 hover:bg-indigo-700"
+              >
+                <Upload size={13} className="mr-1.5" />
+                {importConfigMutation.isPending
+                  ? 'Importing...'
+                  : 'Import Config (.json)'}
+              </Button>
               <Button
                 type="button"
                 variant="outline"

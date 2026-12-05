@@ -72,6 +72,32 @@ export interface MigrationResultDTO {
   output: string;
 }
 
+export interface ExportedIntegrationConfigItem {
+  provider: string;
+  isEnabled?: boolean;
+  baseUrl?: string | null;
+  username?: string | null;
+  database?: string | null;
+  apiKey?: string | null;
+}
+
+export interface ExportedConfigDTO {
+  version: number;
+  exportedAt: string;
+  includesSecrets: boolean;
+  integrations: ExportedIntegrationConfigItem[];
+}
+
+export interface ImportConfigPayload {
+  version?: number;
+  integrations: ExportedIntegrationConfigItem[];
+}
+
+export interface ImportConfigResultDTO {
+  importedCount: number;
+  providers: string[];
+}
+
 export const systemApi = {
   getHealth: async (): Promise<{ health: SystemHealthDTO; rttMs: number }> => {
     const start = performance.now();
@@ -85,6 +111,24 @@ export const systemApi = {
   getConfig: async (): Promise<SystemConfigDTO> => {
     const res = await apiClient.get<{ data: SystemConfigDTO }>(
       `${API_ENDPOINT.SYSTEM}/config`,
+    );
+    return res.data.data;
+  },
+
+  exportConfig: async (includeSecrets: boolean): Promise<ExportedConfigDTO> => {
+    const res = await apiClient.get<{ data: ExportedConfigDTO }>(
+      `${API_ENDPOINT.SYSTEM}/config/export`,
+      { params: { includeSecrets: String(includeSecrets) } },
+    );
+    return res.data.data;
+  },
+
+  importConfig: async (
+    payload: ImportConfigPayload,
+  ): Promise<ImportConfigResultDTO> => {
+    const res = await apiClient.post<{ data: ImportConfigResultDTO }>(
+      `${API_ENDPOINT.SYSTEM}/config/import`,
+      payload,
     );
     return res.data.data;
   },
