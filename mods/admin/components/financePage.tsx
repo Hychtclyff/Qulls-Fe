@@ -9,8 +9,11 @@ import {
   Calendar as CalendarIcon,
   CalendarClock,
   CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
   Landmark,
   Mail,
+  Pencil,
   Plus,
   RefreshCw,
   ShoppingBag,
@@ -19,6 +22,7 @@ import {
   TrendingDown,
   TrendingUp,
   Wallet,
+  X,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Badge } from '@/common/components/public/ui/badge';
@@ -39,7 +43,10 @@ import {
   SelectValue,
 } from '@/common/components/public/ui/select';
 import { handleApiError } from '@/common/utils/error-handler';
-import { financeApi } from '../services/finance.service';
+import {
+  financeApi,
+  type FinanceTransactionDTO,
+} from '../services/finance.service';
 
 function toLocalYmd(date: Date): string {
   const y = date.getFullYear();
@@ -74,12 +81,21 @@ export const FinancePage = () => {
   const [quickText, setQuickText] = useState('');
 
   // Transaction Form
+  const [editingTx, setEditingTx] = useState<FinanceTransactionDTO | null>(null);
   const [txType, setTxType] = useState<'expense' | 'income' | 'transfer'>('expense');
   const [txPillar, setTxPillar] = useState<string>('survival');
   const [txAmount, setTxAmount] = useState('');
   const [txDesc, setTxDesc] = useState('');
+  const [txDate, setTxDate] = useState(() => toLocalYmd(new Date()));
   const [txSourceId, setTxSourceId] = useState('');
   const [txDestId, setTxDestId] = useState('');
+
+  // Transaction Table Filters & Pagination
+  const [filterType, setFilterType] = useState<'all' | 'expense' | 'income' | 'transfer'>('all');
+  const [filterDateFrom, setFilterDateFrom] = useState('');
+  const [filterDateTo, setFilterDateTo] = useState('');
+  const [txPage, setTxPage] = useState(1);
+  const TX_PAGE_SIZE = 10;
 
   // Account (Bank & E-Wallet) Form
   const [accName, setAccName] = useState('');
@@ -180,12 +196,43 @@ export const FinancePage = () => {
       ),
   });
 
+  const resetTxForm = () => {
+    setEditingTx(null);
+    setTxType('expense');
+    setTxPillar('survival');
+    setTxAmount('');
+    setTxDesc('');
+    setTxDate(toLocalYmd(new Date()));
+    setTxSourceId('');
+    setTxDestId('');
+  };
+
+  const startEditTx = (tx: FinanceTransactionDTO) => {
+    const resolvedType: 'expense' | 'income' | 'transfer' =
+      tx.isInternalTransfer || tx.type === 'transfer'
+        ? 'transfer'
+        : tx.type === 'income'
+          ? 'income'
+          : 'expense';
+    setEditingTx(tx);
+    setTxType(resolvedType);
+    setTxPillar(
+      tx.pillar && tx.pillar !== 'neutral' && tx.pillar !== 'income'
+        ? tx.pillar
+        : 'survival',
+    );
+    setTxAmount(String(tx.amount));
+    setTxDesc(tx.description);
+    setTxDate(toLocalYmd(new Date(tx.transactionDate)));
+    setTxSourceId(tx.sourceAccountId ? String(tx.sourceAccountId) : '');
+    setTxDestId(tx.destAccountId ? String(tx.destAccountId) : '');
+  };
+
   const createTxMutation = useMutation({
     mutationFn: financeApi.createTransaction,
     onSuccess: (tx) => {
       invalidateAll();
-      setTxAmount('');
-      setTxDesc('');
+      resetTxForm();
       toast.success(
         tx.isInternalTransfer
           ? 'Transfer antar rekening sendiri dicatat sebagai Netral (anti double-expense)'
@@ -195,10 +242,29 @@ export const FinancePage = () => {
     onError: () => toast.error('Gagal mencatat transaksi'),
   });
 
-  const deleteTxMutation = useMutation({
-    mutationFn: financeApi.deleteTransaction,
+  const updateTxMutation = useMutation({
+    mutationFn: ({
+      id,
+      payload,
+    }: {
+      id: number;
+      payload: Parameters<typeof financeApi.updateTransaction>[1];
+    }) => financeApi.updateTransaction(id, payload),
     onSuccess: () => {
       invalidateAll();
+      resetTxForm();
+      toast.success('Transaksi berhasil diperbarui & saldo disesuaikan');
+    },
+    onError: () => toast.error('Gagal memperbarui transaksi'),
+  });
+
+  const deleteTxMutation = useMutation({
+    mutationFn: financeApi.deleteTransaction,
+    onSuccess: (_res, deletedId) => {
+      invalidateAll();
+      if (editingTx?.id === deletedId) {
+        resetTxForm();
+      }
       toast.success('Transaksi dihapus & saldo disesuaikan');
     },
   });
@@ -290,15 +356,55 @@ export const FinancePage = () => {
       toast.error('Isi nominal dan keterangan transaksi');
       return;
     }
-    createTxMutation.mutate({
+    const payload = {
       type: txType,
-      pillar: txType === 'transfer' ? 'neutral' : txType === 'income' ? 'income' : txPillar,
+      pillar:
+        txType === 'transfer'
+          ? 'neutral'
+          : txType === 'income'
+            ? 'income'
+            : txPillar,
       amount: num,
       description: txDesc.trim(),
+      transactionDate: txDate ? new Date(`${txDate}T12:00:00`).toISOString() : undefined,
       sourceAccountId: txSourceId ? Number(txSourceId) : null,
-      destAccountId: txDestId ? Number(txDestId) : null,
-    });
+      destAccountId: txType === 'transfer' && txDestId ? Number(txDestId) : null,
+    };
+
+    if (editingTx) {
+      updateTxMutation.mutate({ id: editingTx.id, payload });
+    } else {
+      createTxMutation.mutate(payload);
+    }
   };
+
+  const filteredTransactions = transactions.filter((tx) => {
+    const resolvedType =
+      tx.isInternalTransfer || tx.type === 'transfer'
+        ? 'transfer'
+        : tx.type === 'income'
+          ? 'income'
+          : 'expense';
+    if (filterType !== 'all' && resolvedType !== filterType) {
+      return false;
+    }
+    const txYmd = toLocalYmd(new Date(tx.transactionDate));
+    if (filterDateFrom && txYmd < filterDateFrom) return false;
+    if (filterDateTo && txYmd > filterDateTo) return false;
+    return true;
+  });
+
+  const totalTxPages = Math.max(
+    1,
+    Math.ceil(filteredTransactions.length / TX_PAGE_SIZE),
+  );
+  const currentTxPage = Math.min(txPage, totalTxPages);
+  const paginatedTransactions = filteredTransactions.slice(
+    (currentTxPage - 1) * TX_PAGE_SIZE,
+    currentTxPage * TX_PAGE_SIZE,
+  );
+  const hasActiveTxFilter =
+    filterType !== 'all' || Boolean(filterDateFrom) || Boolean(filterDateTo);
 
   const handleAccSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -518,7 +624,23 @@ export const FinancePage = () => {
             onSubmit={handleTxSubmit}
             className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs lg:col-span-4"
           >
-            <h3 className="text-sm font-bold text-slate-900">Catat Transaksi</h3>
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-sm font-bold text-slate-900">
+                {editingTx ? `Edit Transaksi #${editingTx.id}` : 'Catat Transaksi'}
+              </h3>
+              {editingTx && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={resetTxForm}
+                  className="h-7 px-2 text-xs text-slate-500 hover:text-slate-900"
+                >
+                  <X size={13} className="mr-1" />
+                  Batal
+                </Button>
+              )}
+            </div>
 
             <div className="grid grid-cols-3 gap-1.5">
               {(
@@ -566,6 +688,16 @@ export const FinancePage = () => {
                 value={txAmount}
                 onChange={setTxAmount}
                 placeholder="50.000"
+                required
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="text-xs font-semibold text-slate-700">Tanggal</label>
+              <Input
+                type="date"
+                value={txDate}
+                onChange={(e) => setTxDate(e.target.value)}
                 required
               />
             </div>
@@ -632,24 +764,101 @@ export const FinancePage = () => {
 
             <Button
               type="submit"
-              disabled={createTxMutation.isPending}
+              disabled={createTxMutation.isPending || updateTxMutation.isPending}
               className="w-full bg-indigo-600 hover:bg-indigo-700"
             >
-              <Plus size={14} className="mr-1.5" />
-              Simpan Transaksi
+              {editingTx ? (
+                <CheckCircle2 size={14} className="mr-1.5" />
+              ) : (
+                <Plus size={14} className="mr-1.5" />
+              )}
+              {editingTx ? 'Simpan Perubahan' : 'Simpan Transaksi'}
             </Button>
           </form>
 
-          <div className="lg:col-span-8">
-            {transactions.length === 0 ? (
+          <div className="space-y-3 lg:col-span-8">
+            {/* Filter Bar: Tipe & Tanggal */}
+            <div className="flex flex-wrap items-end gap-2.5 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs">
+              <div className="min-w-[150px] flex-1 space-y-1">
+                <label className="text-[11px] font-semibold text-slate-600">
+                  Filter Tipe
+                </label>
+                <Select
+                  value={filterType}
+                  onValueChange={(v) => {
+                    setFilterType(v as 'all' | 'expense' | 'income' | 'transfer');
+                    setTxPage(1);
+                  }}
+                >
+                  <SelectTrigger className="h-8 w-full border-slate-200 bg-white text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Semua Tipe</SelectItem>
+                    <SelectItem value="expense">Pengeluaran (Keluar)</SelectItem>
+                    <SelectItem value="income">Pemasukan (Masuk)</SelectItem>
+                    <SelectItem value="transfer">Transfer Internal</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="min-w-[135px] space-y-1">
+                <label className="text-[11px] font-semibold text-slate-600">
+                  Dari Tanggal
+                </label>
+                <Input
+                  type="date"
+                  value={filterDateFrom}
+                  onChange={(e) => {
+                    setFilterDateFrom(e.target.value);
+                    setTxPage(1);
+                  }}
+                  className="h-8 text-xs"
+                />
+              </div>
+              <div className="min-w-[135px] space-y-1">
+                <label className="text-[11px] font-semibold text-slate-600">
+                  Sampai Tanggal
+                </label>
+                <Input
+                  type="date"
+                  value={filterDateTo}
+                  onChange={(e) => {
+                    setFilterDateTo(e.target.value);
+                    setTxPage(1);
+                  }}
+                  className="h-8 text-xs"
+                />
+              </div>
+              {hasActiveTxFilter && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setFilterType('all');
+                    setFilterDateFrom('');
+                    setFilterDateTo('');
+                    setTxPage(1);
+                  }}
+                  className="h-8 text-xs"
+                >
+                  <X size={12} className="mr-1" />
+                  Reset
+                </Button>
+              )}
+            </div>
+
+            {filteredTransactions.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-xs text-slate-400">
-                Belum ada transaksi. Mulai catat atau gunakan Smart Quick Input di atas.
+                {transactions.length === 0
+                  ? 'Belum ada transaksi. Mulai catat atau gunakan Smart Quick Input di atas.'
+                  : 'Tidak ada transaksi yang cocok dengan filter tanggal/tipe.'}
               </div>
             ) : (
               <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
-                <div className="overflow-x-auto">
+                <div className="max-h-[480px] overflow-x-auto overflow-y-auto">
                   <table className="w-full text-left text-xs">
-                    <thead className="border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                    <thead className="sticky top-0 z-10 border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                       <tr>
                         <th className="px-4 py-3">Tanggal</th>
                         <th className="px-4 py-3">Keterangan &amp; Akun</th>
@@ -659,8 +868,13 @@ export const FinancePage = () => {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
-                      {transactions.map((tx) => (
-                        <tr key={tx.id} className="hover:bg-slate-50/70">
+                      {paginatedTransactions.map((tx) => (
+                        <tr
+                          key={tx.id}
+                          className={`hover:bg-slate-50/70 ${
+                            editingTx?.id === tx.id ? 'bg-indigo-50/50' : ''
+                          }`}
+                        >
                           <td className="whitespace-nowrap px-4 py-3 font-mono text-slate-500">
                             {new Date(tx.transactionDate).toLocaleDateString('id-ID', {
                               day: '2-digit',
@@ -710,19 +924,82 @@ export const FinancePage = () => {
                             {formatRp(tx.amount)}
                           </td>
                           <td className="whitespace-nowrap px-4 py-3 text-right">
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => deleteTxMutation.mutate(tx.id)}
-                              className="h-7 px-2 text-red-500 hover:bg-red-50"
-                            >
-                              <Trash2 size={13} />
-                            </Button>
+                            <div className="inline-flex items-center gap-1">
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                title="Edit Transaksi"
+                                onClick={() => startEditTx(tx)}
+                                className="h-7 px-2 text-indigo-600 hover:bg-indigo-50"
+                              >
+                                <Pencil size={13} />
+                              </Button>
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                title="Hapus Transaksi"
+                                onClick={() => deleteTxMutation.mutate(tx.id)}
+                                className="h-7 px-2 text-red-500 hover:bg-red-50"
+                              >
+                                <Trash2 size={13} />
+                              </Button>
+                            </div>
                           </td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
+                </div>
+
+                {/* Pagination Bar */}
+                <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 bg-slate-50/70 px-4 py-2.5 text-xs text-slate-600">
+                  <span>
+                    Menampilkan{' '}
+                    <span className="font-semibold text-slate-900">
+                      {(currentTxPage - 1) * TX_PAGE_SIZE + 1}
+                    </span>
+                    –
+                    <span className="font-semibold text-slate-900">
+                      {Math.min(
+                        currentTxPage * TX_PAGE_SIZE,
+                        filteredTransactions.length,
+                      )}
+                    </span>{' '}
+                    dari{' '}
+                    <span className="font-semibold text-slate-900">
+                      {filteredTransactions.length}
+                    </span>{' '}
+                    transaksi
+                  </span>
+                  <div className="flex items-center gap-1.5">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={currentTxPage <= 1}
+                      onClick={() => setTxPage((p) => Math.max(1, p - 1))}
+                      className="h-7 px-2 text-xs"
+                    >
+                      <ChevronLeft size={13} />
+                    </Button>
+                    <span className="px-2 font-mono text-[11px] font-semibold">
+                      {currentTxPage} / {totalTxPages}
+                    </span>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      disabled={currentTxPage >= totalTxPages}
+                      onClick={() =>
+                        setTxPage((p) => Math.min(totalTxPages, p + 1))
+                      }
+                      className="h-7 px-2 text-xs"
+                    >
+                      <ChevronRight size={13} />
+                    </Button>
+                  </div>
                 </div>
               </div>
             )}

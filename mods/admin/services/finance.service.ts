@@ -106,11 +106,31 @@ export const financeApi = {
     pillar: string;
     amount: number;
     description: string;
+    transactionDate?: string;
     sourceAccountId?: number | null;
     destAccountId?: number | null;
   }): Promise<FinanceTransactionDTO> => {
     const res = await apiClient.post<{ data: FinanceTransactionDTO }>(
       `${API_ENDPOINT.FINANCE}/transactions`,
+      payload,
+    );
+    return res.data.data;
+  },
+
+  updateTransaction: async (
+    id: number,
+    payload: {
+      type?: 'income' | 'expense' | 'transfer';
+      pillar?: string;
+      amount?: number;
+      description?: string;
+      transactionDate?: string;
+      sourceAccountId?: number | null;
+      destAccountId?: number | null;
+    },
+  ): Promise<FinanceTransactionDTO> => {
+    const res = await apiClient.patch<{ data: FinanceTransactionDTO }>(
+      `${API_ENDPOINT.FINANCE}/transactions/${id}`,
       payload,
     );
     return res.data.data;
