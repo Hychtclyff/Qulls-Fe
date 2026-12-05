@@ -123,8 +123,8 @@ export const BentoProjectShowcase = ({
 
       {/* Main Project Details */}
       {activeProject ? (
-        <div className="grid min-h-0 flex-1 grid-cols-1 items-center gap-5 lg:grid-cols-12">
-          <div className="group relative h-52 overflow-hidden rounded-[22px] border border-slate-200 bg-slate-100 sm:h-60 lg:col-span-5 lg:h-full lg:min-h-[240px] dark:border-slate-800 dark:bg-slate-950">
+        <div className="grid min-h-0 flex-1 grid-cols-1 items-stretch gap-5 lg:grid-cols-12">
+          <div className="group relative h-48 overflow-hidden rounded-[22px] border border-slate-200 bg-slate-100 sm:h-56 lg:col-span-4 lg:h-full lg:min-h-[220px] dark:border-slate-800 dark:bg-slate-950">
             {activeProject.imageUrl ? (
               <Image
                 src={activeProject.imageUrl}
@@ -158,8 +158,8 @@ export const BentoProjectShowcase = ({
             </div>
           </div>
 
-          <div className="flex h-full min-h-0 flex-col justify-between gap-4 py-1 lg:col-span-7">
-            <div className="custom-scrollbar space-y-4 overflow-y-auto pr-1">
+          <div className="flex h-full min-h-0 flex-col justify-between gap-3 py-1 lg:col-span-8">
+            <div className="custom-scrollbar min-h-0 flex-1 space-y-4 overflow-y-auto pr-1">
               <div className="flex flex-wrap gap-1.5">
                 {activeProject.techStack.map((tech) => (
                   <Badge
@@ -226,9 +226,11 @@ export const BentoProjectShowcase = ({
                   <ArticleRenderer content={activeProject.articleContent} />
                 </div>
               )}
+            </div>
 
+            <div className="shrink-0 space-y-2.5 border-t border-slate-100 pt-3 dark:border-slate-800">
               {projectRepos.length > 1 && (
-                <div className="space-y-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+                <div className="space-y-1.5">
                   <p className="font-mono text-[10px] font-bold tracking-wider text-slate-400 uppercase">
                     {isEn ? 'Microservice Repositories' : 'Repositori Microservice'}
                   </p>
@@ -271,43 +273,45 @@ export const BentoProjectShowcase = ({
                 </div>
               )}
 
-              <div className="flex flex-wrap gap-2 pt-2">
-                {activeProject.demoUrl && (
-                  <Button
-                    asChild
-                    size="sm"
-                    className="rounded-full bg-blue-600 hover:bg-blue-700"
-                  >
-                    <a
-                      href={activeProject.demoUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
+              {(activeProject.demoUrl || activeRepo?.repoUrl) && (
+                <div className="flex flex-wrap gap-2">
+                  {activeProject.demoUrl && (
+                    <Button
+                      asChild
+                      size="sm"
+                      className="rounded-full bg-blue-600 hover:bg-blue-700"
                     >
-                      <ExternalLink size={13} className="mr-1.5" />
-                      Live Demo
-                    </a>
-                  </Button>
-                )}
-                {activeRepo?.repoUrl && (
-                  <Button
-                    asChild
-                    variant="outline"
-                    size="sm"
-                    className="rounded-full dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-                  >
-                    <a
-                      href={activeRepo.repoUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
+                      <a
+                        href={activeProject.demoUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        <ExternalLink size={13} className="mr-1.5" />
+                        Live Demo
+                      </a>
+                    </Button>
+                  )}
+                  {activeRepo?.repoUrl && (
+                    <Button
+                      asChild
+                      variant="outline"
+                      size="sm"
+                      className="rounded-full dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                     >
-                      <Github size={13} className="mr-1.5" />
-                      {projectRepos.length > 1
-                        ? `Repository (${activeRepo.label})`
-                        : 'Repository'}
-                    </a>
-                  </Button>
-                )}
-              </div>
+                      <a
+                        href={activeRepo.repoUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        <Github size={13} className="mr-1.5" />
+                        {projectRepos.length > 1
+                          ? `Repository (${activeRepo.label})`
+                          : 'Repository'}
+                      </a>
+                    </Button>
+                  )}
+                </div>
+              )}
             </div>
 
             {/* Project Selector Strip */}

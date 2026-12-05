@@ -7,6 +7,14 @@ interface ArticleRendererProps {
   className?: string;
 }
 
+function isBadgeUrl(url: string): boolean {
+  return (
+    url.includes('img.shields.io') ||
+    url.includes('badgen.net') ||
+    url.includes('shields.io/badge')
+  );
+}
+
 function renderInlineFormatting(text: string): ReactNode[] {
   const tokens: ReactNode[] = [];
   // Match ![alt](url), `code`, **bold**, *italic*
@@ -24,21 +32,33 @@ function renderInlineFormatting(text: string): ReactNode[] {
     if (token.startsWith('![')) {
       const imgMatch = /^!\[([^\]]*)\]\(([^)]+)\)$/.exec(token);
       if (imgMatch) {
-        tokens.push(
-          <span key={`img-${keyIdx++}`} className="my-3 block overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-900">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
+        if (isBadgeUrl(imgMatch[2])) {
+          tokens.push(
+            /* eslint-disable-next-line @next/next/no-img-element */
             <img
+              key={`badge-${keyIdx++}`}
               src={imgMatch[2]}
-              alt={imgMatch[1] || 'Article image'}
-              className="max-h-72 w-full object-cover"
-            />
-            {imgMatch[1] && (
-              <span className="block border-t border-slate-100 px-3 py-1.5 font-mono text-[10px] text-slate-500 dark:border-slate-800 dark:text-slate-400">
-                {imgMatch[1]}
-              </span>
-            )}
-          </span>,
-        );
+              alt={imgMatch[1] || 'Badge'}
+              className="mr-1.5 inline-block h-5 w-auto rounded-sm align-middle"
+            />,
+          );
+        } else {
+          tokens.push(
+            <span key={`img-${keyIdx++}`} className="my-3 block overflow-hidden rounded-2xl border border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-900">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={imgMatch[2]}
+                alt={imgMatch[1] || 'Article image'}
+                className="max-h-72 w-full object-cover"
+              />
+              {imgMatch[1] && (
+                <span className="block border-t border-slate-100 px-3 py-1.5 font-mono text-[10px] text-slate-500 dark:border-slate-800 dark:text-slate-400">
+                  {imgMatch[1]}
+                </span>
+              )}
+            </span>,
+          );
+        }
       }
     } else if (token.startsWith('`')) {
       tokens.push(
@@ -108,9 +128,46 @@ export const ArticleRenderer = ({ content, className = '' }: ArticleRendererProp
       continue;
     }
 
-    // Standalone image line
+    // Horizontal rule
+    if (/^---+$/.test(trimmed)) {
+      blocks.push(
+        <hr key={`hr-${idx}`} className="border-slate-100 dark:border-slate-800" />,
+      );
+      idx += 1;
+      continue;
+    }
+
+    // Standalone image line (group consecutive shields.io/badge lines into a flex row)
     const standaloneImg = /^!\[([^\]]*)\]\(([^)]+)\)$/.exec(trimmed);
     if (standaloneImg) {
+      if (isBadgeUrl(standaloneImg[2])) {
+        const badgeItems: Array<{ alt: string; url: string }> = [];
+        while (idx < lines.length) {
+          const nextTrimmed = lines[idx].trim();
+          const nextImg = /^!\[([^\]]*)\]\(([^)]+)\)$/.exec(nextTrimmed);
+          if (nextImg && isBadgeUrl(nextImg[2])) {
+            badgeItems.push({ alt: nextImg[1] || 'Badge', url: nextImg[2] });
+            idx += 1;
+          } else {
+            break;
+          }
+        }
+        blocks.push(
+          <div key={`badges-${idx}`} className="flex flex-wrap items-center gap-1.5">
+            {badgeItems.map((b, bIdx) => (
+              /* eslint-disable-next-line @next/next/no-img-element */
+              <img
+                key={`${b.url}-${bIdx}`}
+                src={b.url}
+                alt={b.alt}
+                className="h-5 w-auto rounded-sm"
+              />
+            ))}
+          </div>,
+        );
+        continue;
+      }
+
       blocks.push(
         <figure
           key={`fig-${idx}`}
