@@ -79,6 +79,11 @@ export const ProjectPage = () => {
   const [keywords, setKeywords] = useState<string[]>([]);
   const [keywordInput, setKeywordInput] = useState('');
   const [imageUrl, setImageUrl] = useState('');
+  const [galleryImages, setGalleryImages] = useState<[string, string, string]>([
+    '',
+    '',
+    '',
+  ]);
   const [demoUrl, setDemoUrl] = useState('');
   const [demoVideoUrl, setDemoVideoUrl] = useState('');
   const [isPublic, setIsPublic] = useState(true);
@@ -155,6 +160,7 @@ export const ProjectPage = () => {
     setKeywords(Array.from(new Set(extractRepoKeywords(repo))).slice(0, 12));
     setKeywordInput('');
     setImageUrl('');
+    setGalleryImages(['', '', '']);
     setDemoUrl(normalizeOptionalUrl(repo.homepage) ?? '');
     setDemoVideoUrl('');
     setIsPublic(true);
@@ -218,6 +224,12 @@ export const ProjectPage = () => {
     );
     setKeywordInput('');
     setImageUrl(project.imageUrl ?? '');
+    const existingGallery = project.galleryImages ?? [];
+    setGalleryImages([
+      existingGallery[0] ?? '',
+      existingGallery[1] ?? '',
+      existingGallery[2] ?? '',
+    ]);
     setDemoUrl(project.demoUrl ?? '');
     setDemoVideoUrl(project.demoVideoUrl ?? '');
     setIsPublic(project.public);
@@ -352,6 +364,10 @@ export const ProjectPage = () => {
       }))
       .filter((r) => Boolean(r.repoUrl));
 
+    const sanitizedGallery = galleryImages
+      .map((url) => normalizeOptionalUrl(url))
+      .filter((url): url is string => Boolean(url));
+
     const payload = {
       titleId: titleId.trim(),
       titleEn: titleEn.trim(),
@@ -360,6 +376,7 @@ export const ProjectPage = () => {
       articleContent: articleContent.trim() || null,
       keywords,
       imageUrl: normalizeOptionalUrl(imageUrl),
+      galleryImages: sanitizedGallery,
       demoUrl: normalizeOptionalUrl(demoUrl),
       demoVideoUrl: normalizeOptionalUrl(demoVideoUrl),
       repositories: sanitizedRepos,
@@ -495,6 +512,33 @@ export const ProjectPage = () => {
                 onChange={setImageUrl}
                 label="Thumbnail Project (Drag & Drop ke UploadThing)"
               />
+
+              <div className="space-y-2.5 rounded-xl border border-slate-200 bg-slate-50/60 p-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-bold text-slate-800">
+                    Gallery Screenshots (Maks. 3 Foto)
+                  </span>
+                  <span className="text-[11px] text-slate-400">
+                    Tampil sebagai Bento Grid
+                  </span>
+                </div>
+                <div className="space-y-2.5">
+                  {([0, 1, 2] as const).map((slotIdx) => (
+                    <ImageDropzone
+                      key={`gallery-slot-${slotIdx}`}
+                      value={galleryImages[slotIdx]}
+                      onChange={(url) =>
+                        setGalleryImages((prev) => {
+                          const next: [string, string, string] = [...prev];
+                          next[slotIdx] = url;
+                          return next;
+                        })
+                      }
+                      label={`Screenshot ${slotIdx + 1} (Opsional)`}
+                    />
+                  ))}
+                </div>
+              </div>
 
               <div className="space-y-1">
                 <label className="text-xs font-semibold text-slate-700">

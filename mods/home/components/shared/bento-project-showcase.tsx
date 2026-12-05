@@ -9,6 +9,7 @@ import {
   Server,
   Star,
   User,
+  X,
 } from 'lucide-react';
 import { motion } from 'motion/react';
 import Image from 'next/image';
@@ -42,6 +43,18 @@ export const BentoProjectShowcase = ({
     projectId: number;
     index: number;
   }>({ projectId: -1, index: 0 });
+  const [lightboxImage, setLightboxImage] = useState<string | null>(null);
+
+  const galleryList = activeProject
+    ? Array.from(
+        new Set(
+          [
+            ...(activeProject.galleryImages ?? []),
+            activeProject.imageUrl,
+          ].filter((u): u is string => Boolean(u)),
+        ),
+      ).slice(0, 3)
+    : [];
 
   const projectRepos = activeProject
     ? activeProject.repositories && activeProject.repositories.length > 0
@@ -124,38 +137,139 @@ export const BentoProjectShowcase = ({
       {/* Main Project Details */}
       {activeProject ? (
         <div className="grid min-h-0 flex-1 grid-cols-1 items-stretch gap-5 lg:grid-cols-12">
-          <div className="group relative h-48 overflow-hidden rounded-[22px] border border-slate-200 bg-slate-100 sm:h-56 lg:col-span-4 lg:h-full lg:min-h-[220px] dark:border-slate-800 dark:bg-slate-950">
-            {activeProject.imageUrl ? (
-              <Image
-                src={activeProject.imageUrl}
-                alt={isEn ? activeProject.titleEn : activeProject.titleId}
-                fill
-                sizes="(max-width: 1024px) 100vw, 35vw"
-                className="object-cover transition-transform duration-700 group-hover:scale-105"
-              />
+          <div className="flex flex-col gap-2.5 lg:col-span-4 lg:h-full lg:min-h-0">
+            {galleryList.length >= 3 ? (
+              <div className="grid h-56 grid-cols-2 grid-rows-2 gap-2 lg:h-full lg:min-h-[240px]">
+                <button
+                  type="button"
+                  onClick={() => setLightboxImage(galleryList[0])}
+                  className="group relative col-span-2 overflow-hidden rounded-[20px] border border-slate-200 bg-slate-100 text-left dark:border-slate-800 dark:bg-slate-950"
+                >
+                  <Image
+                    src={galleryList[0]}
+                    alt={`${isEn ? activeProject.titleEn : activeProject.titleId} preview 1`}
+                    fill
+                    sizes="(max-width: 1024px) 100vw, 35vw"
+                    className="object-cover transition-transform duration-500 group-hover:scale-105"
+                  />
+                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-900/70 via-transparent to-transparent" />
+                  <div className="absolute inset-x-3 bottom-2.5 flex items-center justify-between text-white">
+                    <div className="flex items-center gap-2.5 font-mono text-[11px]">
+                      <span className="flex items-center gap-1">
+                        <Star size={11} className="text-amber-400" />
+                        {activeRepo?.stars ?? activeProject.githubStars}
+                      </span>
+                      <span className="flex items-center gap-1">
+                        <GitFork size={11} className="text-blue-300" />
+                        {activeRepo?.forks ?? activeProject.githubForks}
+                      </span>
+                    </div>
+                    {(activeRepo?.language ?? activeProject.githubLanguage) && (
+                      <span className="rounded-full border border-white/20 bg-black/40 px-2 py-0.5 font-mono text-[10px]">
+                        {activeRepo?.language ?? activeProject.githubLanguage}
+                      </span>
+                    )}
+                  </div>
+                </button>
+                {galleryList.slice(1, 3).map((imgUrl, idx) => (
+                  <button
+                    key={`${imgUrl}-${idx}`}
+                    type="button"
+                    onClick={() => setLightboxImage(imgUrl)}
+                    className="group relative overflow-hidden rounded-[16px] border border-slate-200 bg-slate-100 dark:border-slate-800 dark:bg-slate-950"
+                  >
+                    <Image
+                      src={imgUrl}
+                      alt={`${isEn ? activeProject.titleEn : activeProject.titleId} preview ${idx + 2}`}
+                      fill
+                      sizes="(max-width: 1024px) 50vw, 18vw"
+                      className="object-cover transition-transform duration-500 group-hover:scale-105"
+                    />
+                  </button>
+                ))}
+              </div>
+            ) : galleryList.length === 2 ? (
+              <div className="grid h-56 grid-cols-1 grid-rows-2 gap-2 lg:h-full lg:min-h-[240px]">
+                {galleryList.map((imgUrl, idx) => (
+                  <button
+                    key={`${imgUrl}-${idx}`}
+                    type="button"
+                    onClick={() => setLightboxImage(imgUrl)}
+                    className="group relative overflow-hidden rounded-[18px] border border-slate-200 bg-slate-100 text-left dark:border-slate-800 dark:bg-slate-950"
+                  >
+                    <Image
+                      src={imgUrl}
+                      alt={`${isEn ? activeProject.titleEn : activeProject.titleId} preview ${idx + 1}`}
+                      fill
+                      sizes="(max-width: 1024px) 100vw, 35vw"
+                      className="object-cover transition-transform duration-500 group-hover:scale-105"
+                    />
+                    {idx === 0 && (
+                      <>
+                        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-900/70 via-transparent to-transparent" />
+                        <div className="absolute inset-x-3 bottom-2.5 flex items-center justify-between text-white">
+                          <div className="flex items-center gap-2.5 font-mono text-[11px]">
+                            <span className="flex items-center gap-1">
+                              <Star size={11} className="text-amber-400" />
+                              {activeRepo?.stars ?? activeProject.githubStars}
+                            </span>
+                            <span className="flex items-center gap-1">
+                              <GitFork size={11} className="text-blue-300" />
+                              {activeRepo?.forks ?? activeProject.githubForks}
+                            </span>
+                          </div>
+                          {(activeRepo?.language ?? activeProject.githubLanguage) && (
+                            <span className="rounded-full border border-white/20 bg-black/40 px-2 py-0.5 font-mono text-[10px]">
+                              {activeRepo?.language ?? activeProject.githubLanguage}
+                            </span>
+                          )}
+                        </div>
+                      </>
+                    )}
+                  </button>
+                ))}
+              </div>
             ) : (
-              <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-slate-100 to-blue-50 text-slate-300">
-                <Server size={48} />
+              <div className="group relative h-48 overflow-hidden rounded-[22px] border border-slate-200 bg-slate-100 sm:h-56 lg:h-full lg:min-h-[220px] dark:border-slate-800 dark:bg-slate-950">
+                {galleryList[0] ? (
+                  <button
+                    type="button"
+                    onClick={() => setLightboxImage(galleryList[0])}
+                    className="relative h-full w-full"
+                  >
+                    <Image
+                      src={galleryList[0]}
+                      alt={isEn ? activeProject.titleEn : activeProject.titleId}
+                      fill
+                      sizes="(max-width: 1024px) 100vw, 35vw"
+                      className="object-cover transition-transform duration-700 group-hover:scale-105"
+                    />
+                  </button>
+                ) : (
+                  <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-slate-100 to-blue-50 text-slate-300 dark:from-slate-900 dark:to-slate-800 dark:text-slate-600">
+                    <Server size={44} />
+                  </div>
+                )}
+                <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-900/75 via-slate-900/15 to-transparent" />
+                <div className="absolute inset-x-4 bottom-3.5 flex items-center justify-between text-white">
+                  <div className="flex items-center gap-3 font-mono text-xs">
+                    <span className="flex items-center gap-1">
+                      <Star size={12} className="text-amber-400" />
+                      {activeRepo?.stars ?? activeProject.githubStars}
+                    </span>
+                    <span className="flex items-center gap-1">
+                      <GitFork size={12} className="text-blue-300" />
+                      {activeRepo?.forks ?? activeProject.githubForks}
+                    </span>
+                  </div>
+                  {(activeRepo?.language ?? activeProject.githubLanguage) && (
+                    <span className="rounded-full border border-white/20 bg-black/40 px-2.5 py-0.5 font-mono text-[10px]">
+                      {activeRepo?.language ?? activeProject.githubLanguage}
+                    </span>
+                  )}
+                </div>
               </div>
             )}
-            <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-slate-900/75 via-slate-900/15 to-transparent" />
-            <div className="absolute inset-x-4 bottom-3.5 flex items-center justify-between text-white">
-              <div className="flex items-center gap-3 font-mono text-xs">
-                <span className="flex items-center gap-1">
-                  <Star size={12} className="text-amber-400" />
-                  {activeRepo?.stars ?? activeProject.githubStars}
-                </span>
-                <span className="flex items-center gap-1">
-                  <GitFork size={12} className="text-blue-300" />
-                  {activeRepo?.forks ?? activeProject.githubForks}
-                </span>
-              </div>
-              {(activeRepo?.language ?? activeProject.githubLanguage) && (
-                <span className="rounded-full border border-white/20 bg-black/40 px-2.5 py-0.5 font-mono text-[10px]">
-                  {activeRepo?.language ?? activeProject.githubLanguage}
-                </span>
-              )}
-            </div>
           </div>
 
           <div className="flex h-full min-h-0 flex-col justify-between gap-3 py-1 lg:col-span-8">
@@ -339,6 +453,34 @@ export const BentoProjectShowcase = ({
         </div>
       )}
       </div>
+      {lightboxImage && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={() => setLightboxImage(null)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 p-4 backdrop-blur-xs"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative max-h-[85vh] max-w-4xl overflow-hidden rounded-2xl border border-slate-700 bg-slate-900 shadow-2xl"
+          >
+            <button
+              type="button"
+              onClick={() => setLightboxImage(null)}
+              aria-label="Close preview"
+              className="absolute top-3 right-3 z-10 rounded-full bg-black/60 p-1.5 text-white hover:bg-black/80"
+            >
+              <X size={16} />
+            </button>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={lightboxImage}
+              alt="Screenshot preview"
+              className="max-h-[85vh] w-auto object-contain"
+            />
+          </div>
+        </div>
+      )}
     </motion.div>
   );
 };

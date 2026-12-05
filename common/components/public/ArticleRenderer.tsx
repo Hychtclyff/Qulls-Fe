@@ -1,10 +1,64 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 
 interface ArticleRendererProps {
   content: string;
   className?: string;
+}
+
+function encodeMermaidToBase64Url(code: string): string {
+  const bytes = new TextEncoder().encode(code.trim());
+  let binary = '';
+  for (let i = 0; i < bytes.length; i += 1) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return btoa(binary)
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/, '');
+}
+
+function MermaidDiagramBlock({ code }: { code: string }) {
+  const [failed, setFailed] = useState(false);
+  const encoded = encodeMermaidToBase64Url(code);
+  const svgUrl = `https://mermaid.ink/svg/${encoded}`;
+  const pngUrl = `https://mermaid.ink/img/${encoded}?type=png`;
+
+  if (failed) {
+    return (
+      <pre className="overflow-x-auto rounded-xl border border-slate-200 bg-slate-900 p-3 font-mono text-[11px] leading-relaxed text-slate-100 dark:border-slate-700">
+        <code>{code}</code>
+      </pre>
+    );
+  }
+
+  return (
+    <figure className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-700 dark:bg-slate-900">
+      <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50 px-3 py-1.5 dark:border-slate-800 dark:bg-slate-800/60">
+        <span className="font-mono text-[10px] font-bold tracking-wider text-slate-500 uppercase dark:text-slate-400">
+          Flowchart / Diagram
+        </span>
+        <a
+          href={pngUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="font-mono text-[10px] font-semibold text-blue-600 hover:underline dark:text-blue-400"
+        >
+          Buka Gambar (PNG)
+        </a>
+      </div>
+      <div className="overflow-x-auto bg-white p-3">
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img
+          src={svgUrl}
+          alt="Flowchart diagram"
+          onError={() => setFailed(true)}
+          className="mx-auto max-h-96 w-auto max-w-full object-contain"
+        />
+      </div>
+    </figure>
+  );
 }
 
 function isBadgeUrl(url: string): boolean {
@@ -108,8 +162,9 @@ export const ArticleRenderer = ({ content, className = '' }: ArticleRendererProp
       continue;
     }
 
-    // Fenced code block
+    // Fenced code block (convert ```mermaid into diagram image)
     if (trimmed.startsWith('```')) {
+      const lang = trimmed.slice(3).trim().toLowerCase();
       const codeLines: string[] = [];
       idx += 1;
       while (idx < lines.length && !lines[idx].trim().startsWith('```')) {
@@ -117,14 +172,19 @@ export const ArticleRenderer = ({ content, className = '' }: ArticleRendererProp
         idx += 1;
       }
       idx += 1;
-      blocks.push(
-        <pre
-          key={`pre-${idx}`}
-          className="overflow-x-auto rounded-xl border border-slate-200 bg-slate-900 p-3 font-mono text-[11px] leading-relaxed text-slate-100 dark:border-slate-700"
-        >
-          <code>{codeLines.join('\n')}</code>
-        </pre>,
-      );
+      const codeText = codeLines.join('\n');
+      if (lang === 'mermaid') {
+        blocks.push(<MermaidDiagramBlock key={`mermaid-${idx}`} code={codeText} />);
+      } else {
+        blocks.push(
+          <pre
+            key={`pre-${idx}`}
+            className="overflow-x-auto rounded-xl border border-slate-200 bg-slate-900 p-3 font-mono text-[11px] leading-relaxed text-slate-100 dark:border-slate-700"
+          >
+            <code>{codeText}</code>
+          </pre>,
+        );
+      }
       continue;
     }
 
