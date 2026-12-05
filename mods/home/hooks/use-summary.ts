@@ -38,6 +38,17 @@ export interface SummarySkill {
   proficiency: number;
 }
 
+export interface ProjectRepositoryItem {
+  label: string;
+  repoUrl: string;
+  githubRepoId?: string | null;
+  stars: number;
+  forks: number;
+  language?: string | null;
+  topics: string[];
+  lastPushedAt?: string | null;
+}
+
 export interface SummaryProject {
   id: number;
   titleId: string;
@@ -50,6 +61,7 @@ export interface SummaryProject {
   demoUrl: string | null;
   demoVideoUrl?: string | null;
   repoUrl: string | null;
+  repositories?: ProjectRepositoryItem[];
   experienceId: number | null;
   developmentMethods: string[];
   githubRepoId: string | null;

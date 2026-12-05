@@ -1,5 +1,16 @@
 import { API_ENDPOINT, apiClient } from '@/lib/api';
 
+export interface ProjectRepositoryItemDTO {
+  label: string;
+  repoUrl: string;
+  githubRepoId?: string | null;
+  stars: number;
+  forks: number;
+  language?: string | null;
+  topics: string[];
+  lastPushedAt?: string | null;
+}
+
 export interface ProjectDTO {
   id: number;
   titleId: string;
@@ -12,6 +23,7 @@ export interface ProjectDTO {
   demoUrl: string | null;
   demoVideoUrl: string | null;
   repoUrl: string | null;
+  repositories?: ProjectRepositoryItemDTO[];
   githubRepoId: string | null;
   githubStars: number;
   githubForks: number;
@@ -39,6 +51,7 @@ export interface CreateProjectPayload {
   demoUrl?: string | null;
   demoVideoUrl?: string | null;
   repoUrl?: string | null;
+  repositories?: ProjectRepositoryItemDTO[];
   githubRepoId?: string | null;
   githubStars?: number;
   githubForks?: number;

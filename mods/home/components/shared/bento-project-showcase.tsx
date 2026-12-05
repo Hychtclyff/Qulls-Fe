@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import {
   ExternalLink,
   GitFork,
@@ -36,6 +37,36 @@ export const BentoProjectShowcase = ({
   const isEn = locale === 'en';
   const activeProject =
     projects.find((p) => p.id === selectedProjectId) ?? projects[0] ?? null;
+
+  const [repoTabState, setRepoTabState] = useState<{
+    projectId: number;
+    index: number;
+  }>({ projectId: -1, index: 0 });
+
+  const projectRepos = activeProject
+    ? activeProject.repositories && activeProject.repositories.length > 0
+      ? activeProject.repositories
+      : activeProject.repoUrl
+        ? [
+            {
+              label: isEn ? 'Repository' : 'Repositori',
+              repoUrl: activeProject.repoUrl,
+              githubRepoId: activeProject.githubRepoId,
+              stars: activeProject.githubStars,
+              forks: activeProject.githubForks,
+              language: activeProject.githubLanguage,
+              topics: activeProject.githubTopics ?? [],
+              lastPushedAt: activeProject.lastPushedAt,
+            },
+          ]
+        : []
+    : [];
+
+  const activeRepoIndex =
+    activeProject && repoTabState.projectId === activeProject.id
+      ? Math.min(repoTabState.index, Math.max(0, projectRepos.length - 1))
+      : 0;
+  const activeRepo = projectRepos[activeRepoIndex] ?? null;
 
   return (
     <motion.div
@@ -112,16 +143,16 @@ export const BentoProjectShowcase = ({
               <div className="flex items-center gap-3 font-mono text-xs">
                 <span className="flex items-center gap-1">
                   <Star size={12} className="text-amber-400" />
-                  {activeProject.githubStars}
+                  {activeRepo?.stars ?? activeProject.githubStars}
                 </span>
                 <span className="flex items-center gap-1">
                   <GitFork size={12} className="text-blue-300" />
-                  {activeProject.githubForks}
+                  {activeRepo?.forks ?? activeProject.githubForks}
                 </span>
               </div>
-              {activeProject.githubLanguage && (
+              {(activeRepo?.language ?? activeProject.githubLanguage) && (
                 <span className="rounded-full border border-white/20 bg-black/40 px-2.5 py-0.5 font-mono text-[10px]">
-                  {activeProject.githubLanguage}
+                  {activeRepo?.language ?? activeProject.githubLanguage}
                 </span>
               )}
             </div>
@@ -196,6 +227,50 @@ export const BentoProjectShowcase = ({
                 </div>
               )}
 
+              {projectRepos.length > 1 && (
+                <div className="space-y-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+                  <p className="font-mono text-[10px] font-bold tracking-wider text-slate-400 uppercase">
+                    {isEn ? 'Microservice Repositories' : 'Repositori Microservice'}
+                  </p>
+                  <div
+                    role="tablist"
+                    aria-label={
+                      isEn ? 'Project Repositories' : 'Repositori Proyek'
+                    }
+                    className="flex flex-wrap gap-1.5"
+                  >
+                    {projectRepos.map((repo, idx) => {
+                      const isActiveTab = idx === activeRepoIndex;
+                      return (
+                        <button
+                          key={`${repo.repoUrl}-${idx}`}
+                          type="button"
+                          role="tab"
+                          aria-selected={isActiveTab}
+                          onClick={() =>
+                            setRepoTabState({
+                              projectId: activeProject.id,
+                              index: idx,
+                            })
+                          }
+                          className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-mono text-[11px] font-semibold transition ${
+                            isActiveTab
+                              ? 'bg-slate-900 text-white shadow-xs dark:bg-blue-600'
+                              : 'border border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
+                          }`}
+                        >
+                          <Github size={11} />
+                          <span>{repo.label}</span>
+                          {repo.language && (
+                            <span className="opacity-70">({repo.language})</span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
               <div className="flex flex-wrap gap-2 pt-2">
                 {activeProject.demoUrl && (
                   <Button
@@ -213,7 +288,7 @@ export const BentoProjectShowcase = ({
                     </a>
                   </Button>
                 )}
-                {activeProject.repoUrl && (
+                {activeRepo?.repoUrl && (
                   <Button
                     asChild
                     variant="outline"
@@ -221,12 +296,14 @@ export const BentoProjectShowcase = ({
                     className="rounded-full dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                   >
                     <a
-                      href={activeProject.repoUrl}
+                      href={activeRepo.repoUrl}
                       target="_blank"
                       rel="noopener noreferrer"
                     >
                       <Github size={13} className="mr-1.5" />
-                      Repository
+                      {projectRepos.length > 1
+                        ? `Repository (${activeRepo.label})`
+                        : 'Repository'}
                     </a>
                   </Button>
                 )}

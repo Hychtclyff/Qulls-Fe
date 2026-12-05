@@ -26,7 +26,10 @@ import { Button } from '@/common/components/public/ui/button';
 import { Input } from '@/common/components/public/ui/input';
 import { useRepo } from '../hooks/useRepository';
 import { useProjects } from '../hooks/useProjects';
-import type { ProjectDTO } from '../services/projects.service';
+import type {
+  ProjectDTO,
+  ProjectRepositoryItemDTO,
+} from '../services/projects.service';
 import type { RepoData } from '../services/repository.service';
 import { ArticleDocEditor } from './shared/articleDocEditor';
 import { ImageDropzone } from './shared/imageDropzone';
@@ -62,6 +65,10 @@ export const ProjectPage = () => {
   const [demoVideoUrl, setDemoVideoUrl] = useState('');
   const [isPublic, setIsPublic] = useState(true);
   const [isFeatured, setIsFeatured] = useState(false);
+  const [repositories, setRepositories] = useState<ProjectRepositoryItemDTO[]>([]);
+  const [customRepoLabel, setCustomRepoLabel] = useState('');
+  const [customRepoUrl, setCustomRepoUrl] = useState('');
+  const [selectedExtraRepoId, setSelectedExtraRepoId] = useState('');
 
   const popoverRef = useRef<HTMLDivElement | null>(null);
 
@@ -102,7 +109,16 @@ export const ProjectPage = () => {
     projects.map((p) => p.githubRepoId).filter((id): id is string => Boolean(id)),
   );
   const importedRepoUrls = new Set(
-    projects.map((p) => p.repoUrl).filter((url): url is string => Boolean(url)),
+    projects.flatMap((p) => {
+      const urls: string[] = [];
+      if (p.repoUrl) urls.push(p.repoUrl);
+      if (p.repositories) {
+        for (const r of p.repositories) {
+          if (r.repoUrl) urls.push(r.repoUrl);
+        }
+      }
+      return urls;
+    }),
   );
 
   const openFromRepo = (repo: RepoData) => {
@@ -130,6 +146,21 @@ export const ProjectPage = () => {
     setDemoVideoUrl('');
     setIsPublic(true);
     setIsFeatured(false);
+    setRepositories([
+      {
+        label: repo.name,
+        repoUrl: repo.url,
+        githubRepoId: repo.githubRepoId,
+        stars: repo.stars,
+        forks: repo.forks,
+        language: repo.primaryLanguage || null,
+        topics: repo.topics ?? [],
+        lastPushedAt: repo.lastPushed ?? null,
+      },
+    ]);
+    setCustomRepoLabel('');
+    setCustomRepoUrl('');
+    setSelectedExtraRepoId('');
     setViewMode('editor');
   };
 
@@ -151,6 +182,27 @@ export const ProjectPage = () => {
     setDemoVideoUrl(project.demoVideoUrl ?? '');
     setIsPublic(project.public);
     setIsFeatured(project.isFeatured);
+    setRepositories(
+      project.repositories && project.repositories.length > 0
+        ? project.repositories
+        : project.repoUrl
+          ? [
+              {
+                label: project.titleEn || 'Repository',
+                repoUrl: project.repoUrl,
+                githubRepoId: project.githubRepoId,
+                stars: project.githubStars,
+                forks: project.githubForks,
+                language: project.githubLanguage,
+                topics: project.githubTopics ?? [],
+                lastPushedAt: project.lastPushedAt,
+              },
+            ]
+          : [],
+    );
+    setCustomRepoLabel('');
+    setCustomRepoUrl('');
+    setSelectedExtraRepoId('');
     setViewMode('editor');
   };
 
@@ -171,6 +223,71 @@ export const ProjectPage = () => {
 
   const handleRemoveKeyword = (tag: string) => {
     setKeywords((prev) => prev.filter((item) => item !== tag));
+  };
+
+  const handleAddSyncedRepo = () => {
+    if (!selectedExtraRepoId) return;
+    const found = filteredRepos.find(
+      (r) =>
+        r.githubRepoId === selectedExtraRepoId || r.url === selectedExtraRepoId,
+    );
+    if (!found) return;
+    if (repositories.some((r) => r.repoUrl === found.url)) {
+      toast.error('Repository tersebut sudah ada di project ini');
+      return;
+    }
+    setRepositories((prev) => [
+      ...prev,
+      {
+        label: found.name,
+        repoUrl: found.url,
+        githubRepoId: found.githubRepoId,
+        stars: found.stars,
+        forks: found.forks,
+        language: found.primaryLanguage || null,
+        topics: found.topics ?? [],
+        lastPushedAt: found.lastPushed ?? null,
+      },
+    ]);
+    setSelectedExtraRepoId('');
+  };
+
+  const handleAddCustomRepo = () => {
+    const normalized = normalizeOptionalUrl(customRepoUrl);
+    const label = customRepoLabel.trim();
+    if (!label || !normalized) {
+      toast.error('Label service dan URL repository wajib diisi');
+      return;
+    }
+    if (repositories.some((r) => r.repoUrl === normalized)) {
+      toast.error('Repository URL tersebut sudah ditambahkan');
+      return;
+    }
+    setRepositories((prev) => [
+      ...prev,
+      {
+        label,
+        repoUrl: normalized,
+        githubRepoId: null,
+        stars: 0,
+        forks: 0,
+        language: null,
+        topics: [],
+        lastPushedAt: null,
+      },
+    ]);
+    setCustomRepoLabel('');
+    setCustomRepoUrl('');
+  };
+
+  const handleUpdateRepoLabel = (index: number, label: string) => {
+    setRepositories((prev) =>
+      prev.map((item, idx) => (idx === index ? { ...item, label } : item)),
+    );
+  };
+
+  const handleRemoveRepo = (index: number) => {
+    setRepositories((prev) => prev.filter((_, idx) => idx !== index));
   };
 
   const handleSaveProject = async (e: React.FormEvent) => {
@@ -195,6 +312,13 @@ export const ProjectPage = () => {
       }
     }
 
+    const sanitizedRepos = repositories
+      .map((r) => ({
+        ...r,
+        label: r.label.trim() || 'Repository',
+      }))
+      .filter((r) => Boolean(r.repoUrl));
+
     const payload = {
       titleId: titleId.trim(),
       titleEn: titleEn.trim(),
@@ -205,6 +329,7 @@ export const ProjectPage = () => {
       imageUrl: normalizeOptionalUrl(imageUrl),
       demoUrl: normalizeOptionalUrl(demoUrl),
       demoVideoUrl: normalizeOptionalUrl(demoVideoUrl),
+      repositories: sanitizedRepos,
       isFeatured,
       public: isPublic,
     };
@@ -215,13 +340,16 @@ export const ProjectPage = () => {
       } else if (selectedRepo) {
         await createProject({
           ...payload,
-          repoUrl: selectedRepo.url,
-          githubRepoId: selectedRepo.githubRepoId,
-          githubStars: selectedRepo.stars,
-          githubForks: selectedRepo.forks,
-          githubLanguage: selectedRepo.primaryLanguage || null,
-          githubTopics: selectedRepo.topics ?? [],
-          lastPushedAt: selectedRepo.lastPushed ?? null,
+          repoUrl: sanitizedRepos[0]?.repoUrl ?? selectedRepo.url,
+          githubRepoId:
+            sanitizedRepos[0]?.githubRepoId ?? selectedRepo.githubRepoId,
+          githubStars: sanitizedRepos[0]?.stars ?? selectedRepo.stars,
+          githubForks: sanitizedRepos[0]?.forks ?? selectedRepo.forks,
+          githubLanguage:
+            sanitizedRepos[0]?.language ?? (selectedRepo.primaryLanguage || null),
+          githubTopics: sanitizedRepos[0]?.topics ?? selectedRepo.topics ?? [],
+          lastPushedAt:
+            sanitizedRepos[0]?.lastPushedAt ?? selectedRepo.lastPushed ?? null,
         });
       }
       closeEditor();
@@ -374,6 +502,112 @@ export const ProjectPage = () => {
                   />
                   Tandai sebagai Featured
                 </label>
+              </div>
+            </div>
+
+            {/* Repositories / Microservices */}
+            <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+              <div className="flex items-center justify-between">
+                <label className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
+                  <Github size={13} className="text-indigo-600" />
+                  Repositories / Microservices ({repositories.length})
+                </label>
+                <span className="text-[11px] text-slate-400">
+                  Bisa &gt; 1 repo (Tabs)
+                </span>
+              </div>
+
+              {repositories.length > 0 && (
+                <div className="space-y-2">
+                  {repositories.map((repoItem, idx) => (
+                    <div
+                      key={`${repoItem.repoUrl}-${idx}`}
+                      className="space-y-1.5 rounded-xl border border-slate-200 bg-slate-50/70 p-2.5"
+                    >
+                      <div className="flex items-center gap-1.5">
+                        <Input
+                          value={repoItem.label}
+                          onChange={(e) =>
+                            handleUpdateRepoLabel(idx, e.target.value)
+                          }
+                          placeholder="Label tab (misal: Backend API)"
+                          className="h-7 bg-white text-xs font-semibold"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveRepo(idx)}
+                          aria-label={`Remove repo ${repoItem.label}`}
+                          className="rounded-md p-1 text-slate-400 hover:bg-red-50 hover:text-red-500"
+                        >
+                          <Trash2 size={13} />
+                        </button>
+                      </div>
+                      <p className="truncate font-mono text-[10px] text-slate-500">
+                        {repoItem.repoUrl}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {/* Add from synced GitHub/GitLab repos */}
+              {filteredRepos.length > 0 && (
+                <div className="flex gap-1.5 pt-1">
+                  <select
+                    value={selectedExtraRepoId}
+                    onChange={(e) => setSelectedExtraRepoId(e.target.value)}
+                    className="h-8 flex-1 rounded-md border border-slate-200 bg-white px-2 text-xs text-slate-700 outline-none focus:border-indigo-500"
+                  >
+                    <option value="">Pilih repo Git untuk ditambahkan...</option>
+                    {filteredRepos.map((repo) => (
+                      <option
+                        key={repo.githubRepoId || repo.url}
+                        value={repo.githubRepoId || repo.url}
+                      >
+                        {repo.name} ({repo.primaryLanguage || 'Repo'})
+                      </option>
+                    ))}
+                  </select>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={handleAddSyncedRepo}
+                    className="h-8 text-xs"
+                  >
+                    <Plus size={13} />
+                  </Button>
+                </div>
+              )}
+
+              {/* Or add custom repo URL */}
+              <div className="space-y-1.5 border-t border-slate-100 pt-2">
+                <p className="text-[11px] font-medium text-slate-500">
+                  Atau tambah URL repo manual:
+                </p>
+                <div className="flex gap-1.5">
+                  <Input
+                    value={customRepoLabel}
+                    onChange={(e) => setCustomRepoLabel(e.target.value)}
+                    placeholder="Label (Frontend)"
+                    className="h-8 w-1/3 text-xs"
+                  />
+                  <Input
+                    value={customRepoUrl}
+                    onChange={(e) => setCustomRepoUrl(e.target.value)}
+                    placeholder="https://github.com/..."
+                    className="h-8 flex-1 text-xs"
+                  />
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={handleAddCustomRepo}
+                    className="h-8 text-xs"
+                  >
+                    <Plus size={13} />
+                  </Button>
+                </div>
               </div>
             </div>
 
