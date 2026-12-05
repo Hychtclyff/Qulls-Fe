@@ -13,6 +13,7 @@ import {
   Github,
   Pencil,
   Plus,
+  RefreshCw,
   Search,
   Star,
   Tag,
@@ -24,6 +25,13 @@ import { toast } from 'sonner';
 import { Badge } from '@/common/components/public/ui/badge';
 import { Button } from '@/common/components/public/ui/button';
 import { Input } from '@/common/components/public/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/common/components/public/ui/select';
 import { useRepo } from '../hooks/useRepository';
 import { useProjects } from '../hooks/useProjects';
 import type {
@@ -38,6 +46,18 @@ function normalizeOptionalUrl(raw: string): string | null {
   const trimmed = raw.trim();
   if (!trimmed) return null;
   return /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+}
+
+function extractRepoKeywords(repo: {
+  topics?: string[];
+  primaryLanguage?: string | null;
+  language?: string | null;
+}): string[] {
+  const lang = repo.primaryLanguage ?? repo.language;
+  return [
+    ...(repo.topics ?? []),
+    ...(lang && lang !== 'Unknown' ? [lang] : []),
+  ];
 }
 
 let editorSeq = 0;
@@ -133,13 +153,7 @@ export const ProjectPage = () => {
     setArticleContent(
       `## Ringkasan Proyek\n${repo.description || `Studi kasus pengembangan ${repo.name}.`}\n\n## Arsitektur & Solusi\n- Teknologi utama: ${repo.primaryLanguage || 'TypeScript'}`,
     );
-    const initialKeywords = [
-      ...(repo.topics ?? []),
-      ...(repo.primaryLanguage && repo.primaryLanguage !== 'Unknown'
-        ? [repo.primaryLanguage]
-        : []),
-    ];
-    setKeywords(Array.from(new Set(initialKeywords)).slice(0, 8));
+    setKeywords(Array.from(new Set(extractRepoKeywords(repo))).slice(0, 12));
     setKeywordInput('');
     setImageUrl('');
     setDemoUrl(normalizeOptionalUrl(repo.homepage) ?? '');
@@ -173,16 +187,7 @@ export const ProjectPage = () => {
     setDescId(project.descId ?? '');
     setDescEn(project.descEn ?? '');
     setArticleContent(project.articleContent ?? '');
-    setKeywords(
-      project.keywords.length > 0 ? project.keywords : project.githubTopics ?? [],
-    );
-    setKeywordInput('');
-    setImageUrl(project.imageUrl ?? '');
-    setDemoUrl(project.demoUrl ?? '');
-    setDemoVideoUrl(project.demoVideoUrl ?? '');
-    setIsPublic(project.public);
-    setIsFeatured(project.isFeatured);
-    setRepositories(
+    const nextRepos =
       project.repositories && project.repositories.length > 0
         ? project.repositories
         : project.repoUrl
@@ -198,8 +203,26 @@ export const ProjectPage = () => {
                 lastPushedAt: project.lastPushedAt,
               },
             ]
-          : [],
+          : [];
+    const fallbackKeywords = Array.from(
+      new Set([
+        ...(project.githubTopics ?? []),
+        ...(project.githubLanguage && project.githubLanguage !== 'Unknown'
+          ? [project.githubLanguage]
+          : []),
+        ...nextRepos.flatMap((r) => extractRepoKeywords(r)),
+      ]),
     );
+    setKeywords(
+      project.keywords.length > 0 ? project.keywords : fallbackKeywords,
+    );
+    setKeywordInput('');
+    setImageUrl(project.imageUrl ?? '');
+    setDemoUrl(project.demoUrl ?? '');
+    setDemoVideoUrl(project.demoVideoUrl ?? '');
+    setIsPublic(project.public);
+    setIsFeatured(project.isFeatured);
+    setRepositories(nextRepos);
     setCustomRepoLabel('');
     setCustomRepoUrl('');
     setSelectedExtraRepoId('');
@@ -249,7 +272,21 @@ export const ProjectPage = () => {
         lastPushedAt: found.lastPushed ?? null,
       },
     ]);
+    const repoKeywords = extractRepoKeywords(found);
+    if (repoKeywords.length > 0) {
+      setKeywords((prev) => Array.from(new Set([...prev, ...repoKeywords])));
+    }
     setSelectedExtraRepoId('');
+  };
+
+  const handleSyncKeywordsFromRepos = () => {
+    const collected = repositories.flatMap((repo) => extractRepoKeywords(repo));
+    if (collected.length === 0) {
+      toast.info('Belum ada topic atau bahasa dari repo yang terhubung');
+      return;
+    }
+    setKeywords((prev) => Array.from(new Set([...prev, ...collected])));
+    toast.success('Label Pill Keyword disinkronkan dari repo terhubung');
   };
 
   const handleAddCustomRepo = () => {
@@ -553,21 +590,24 @@ export const ProjectPage = () => {
               {/* Add from synced GitHub/GitLab repos */}
               {filteredRepos.length > 0 && (
                 <div className="flex gap-1.5 pt-1">
-                  <select
+                  <Select
                     value={selectedExtraRepoId}
-                    onChange={(e) => setSelectedExtraRepoId(e.target.value)}
-                    className="h-8 flex-1 rounded-md border border-slate-200 bg-white px-2 text-xs text-slate-700 outline-none focus:border-indigo-500"
+                    onValueChange={setSelectedExtraRepoId}
                   >
-                    <option value="">Pilih repo Git untuk ditambahkan...</option>
-                    {filteredRepos.map((repo) => (
-                      <option
-                        key={repo.githubRepoId || repo.url}
-                        value={repo.githubRepoId || repo.url}
-                      >
-                        {repo.name} ({repo.primaryLanguage || 'Repo'})
-                      </option>
-                    ))}
-                  </select>
+                    <SelectTrigger size="sm" className="h-8 flex-1 text-xs">
+                      <SelectValue placeholder="Pilih repo Git untuk ditambahkan..." />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {filteredRepos.map((repo) => (
+                        <SelectItem
+                          key={repo.githubRepoId || repo.url}
+                          value={repo.githubRepoId || repo.url}
+                        >
+                          {repo.name} ({repo.primaryLanguage || 'Repo'})
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                   <Button
                     type="button"
                     size="sm"
@@ -613,14 +653,21 @@ export const ProjectPage = () => {
 
             {/* Label Pills (Keywords) */}
             <div className="space-y-2.5 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <label className="flex items-center gap-1.5 text-xs font-bold text-slate-900">
                   <Tag size={13} className="text-indigo-600" />
                   Label Pill Keyword <span className="text-red-500">*</span>
                 </label>
-                <span className="text-[11px] text-slate-400">
-                  Enter / Tambah
-                </span>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  onClick={handleSyncKeywordsFromRepos}
+                  className="h-6 px-2 text-[11px] text-indigo-600 hover:bg-indigo-50 hover:text-indigo-700"
+                >
+                  <RefreshCw size={11} className="mr-1" />
+                  Auto dari Repo
+                </Button>
               </div>
               <div className="flex gap-2">
                 <Input
