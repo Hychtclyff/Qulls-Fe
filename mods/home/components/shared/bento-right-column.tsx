@@ -146,14 +146,14 @@ export const BentoRightColumn = ({
                   className="group flex w-full shrink-0 flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white text-left transition-all hover:border-blue-300 hover:shadow-md dark:border-slate-800 dark:bg-slate-950/70 dark:hover:border-blue-500/60"
                 >
                   {/* Preview Image Header */}
-                  <div className="relative h-28 w-full overflow-hidden border-b border-slate-100 bg-gradient-to-br from-slate-100 via-blue-50/50 to-indigo-50/60 dark:border-slate-800 dark:from-slate-900 dark:via-slate-900 dark:to-indigo-950/60">
+                  <div className="relative aspect-[2/1] w-full overflow-hidden border-b border-slate-100 bg-slate-50 dark:border-slate-800 dark:bg-slate-950">
                     {previewImage ? (
                       <Image
                         src={previewImage}
                         alt={title}
                         fill
                         sizes="(max-width: 1024px) 100vw, 360px"
-                        className="object-cover transition-transform duration-500 group-hover:scale-105"
+                        className="object-contain object-center transition-transform duration-500 group-hover:scale-[1.03]"
                       />
                     ) : (
                       <div className="flex h-full w-full flex-col items-center justify-center gap-1 bg-[linear-gradient(to_right,#cbd5e1_1px,transparent_1px),linear-gradient(to_bottom,#cbd5e1_1px,transparent_1px)] bg-[size:18px_18px] text-slate-400 dark:bg-[linear-gradient(to_right,#1e293b_1px,transparent_1px),linear-gradient(to_bottom,#1e293b_1px,transparent_1px)]">

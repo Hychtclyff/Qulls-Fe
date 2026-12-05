@@ -19,7 +19,6 @@ import { ArticleRenderer } from '@/common/components/public/ArticleRenderer';
 import type { SummaryProject } from '../../hooks/use-summary';
 import type { BentoSection } from './bento-center-column';
 import { ThemeToggleButton } from '../ui/theme-toggle-button';
-import { getGithubOgImageUrl } from '@/lib/github-thumbnail';
 
 interface BentoProjectShowcaseProps {
   projects: SummaryProject[];
@@ -71,7 +70,7 @@ export const BentoProjectShowcase = ({
       : 0;
   const activeRepo = projectRepos[activeRepoIndex] ?? null;
 
-  const rawGalleryList = activeProject
+  const galleryList = activeProject
     ? Array.from(
         new Set(
           [
@@ -81,16 +80,6 @@ export const BentoProjectShowcase = ({
         ),
       ).slice(0, 3)
     : [];
-
-  const fallbackGithubImage = getGithubOgImageUrl(
-    activeRepo?.repoUrl ?? activeProject?.repoUrl,
-  );
-  const galleryList =
-    rawGalleryList.length > 0
-      ? rawGalleryList
-      : fallbackGithubImage
-        ? [fallbackGithubImage]
-        : [];
 
   return (
     <motion.div
@@ -167,7 +156,7 @@ export const BentoProjectShowcase = ({
                       alt={`${isEn ? activeProject.titleEn : activeProject.titleId} preview ${idx + 1}`}
                       fill
                       sizes="(max-width: 1024px) 100vw, 35vw"
-                      className="object-cover transition-transform duration-500 group-hover:scale-105"
+                      className="object-contain p-1 transition-transform duration-500 group-hover:scale-[1.03]"
                     />
                     {idx === 0 && (
                       <>
@@ -207,7 +196,7 @@ export const BentoProjectShowcase = ({
                       alt={isEn ? activeProject.titleEn : activeProject.titleId}
                       fill
                       sizes="(max-width: 1024px) 100vw, 35vw"
-                      className="object-cover transition-transform duration-700 group-hover:scale-105"
+                      className="object-contain p-1 transition-transform duration-700 group-hover:scale-[1.03]"
                     />
                   </button>
                 ) : (

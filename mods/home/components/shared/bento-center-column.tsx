@@ -720,7 +720,7 @@ export const BentoCenterColumn = ({
                           className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white transition-all hover:border-blue-300 hover:shadow-sm dark:border-slate-800 dark:bg-slate-950/70 dark:hover:border-blue-500/60"
                         >
                           {/* Space Gambar Sertifikasi */}
-                          <div className="relative h-36 w-full overflow-hidden border-b border-slate-200/80 bg-gradient-to-br from-slate-100 via-blue-50/50 to-indigo-50/60 dark:border-slate-800 dark:from-slate-900 dark:via-slate-900 dark:to-indigo-950/60">
+                          <div className="relative aspect-[16/10] w-full overflow-hidden border-b border-slate-200/80 bg-slate-50 dark:border-slate-800 dark:bg-slate-950">
                             {cert.imageUrl ? (
                               cert.imageUrl.toLowerCase().endsWith('.pdf') ? (
                                 <a
@@ -740,7 +740,7 @@ export const BentoCenterColumn = ({
                                   alt={cert.name}
                                   fill
                                   sizes="(max-width: 768px) 100vw, 420px"
-                                  className="object-cover transition-transform duration-300 group-hover:scale-105"
+                                  className="object-contain object-center p-1.5 transition-transform duration-300 group-hover:scale-[1.03]"
                                 />
                               )
                             ) : (

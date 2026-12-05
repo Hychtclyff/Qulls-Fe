@@ -60,14 +60,14 @@ export const Projects = ({
                 className="group cursor-pointer !overflow-hidden border-slate-200/80 transition-all duration-300 hover:-translate-y-1 hover:shadow-xl"
               >
                 <div className="flex h-full flex-col md:flex-row">
-                  <div className="group relative h-56 w-full overflow-hidden bg-slate-100 md:h-auto md:w-5/12">
+                  <div className="group relative aspect-[2/1] w-full overflow-hidden bg-slate-50 md:aspect-auto md:h-auto md:w-5/12">
                     {coverImage ? (
                       <Image
                         fill
                         src={coverImage}
                         alt={title}
                         sizes="(max-width: 768px) 100vw, 50vw"
-                        className="object-cover transition-transform duration-700 group-hover:scale-105"
+                        className="object-contain object-center transition-transform duration-700 group-hover:scale-[1.03]"
                       />
                     ) : (
                       <div className="flex h-full w-full items-center justify-center bg-slate-100 text-slate-300">
