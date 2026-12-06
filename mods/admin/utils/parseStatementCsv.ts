@@ -105,12 +105,16 @@ export function parseStatementCsv(csvText: string): ParsedStatementRow[] {
     'deskripsi',
     'description',
     'uraian',
-    'transaksi',
-    'merchant',
     'detail',
+    'merchant',
     'berita',
     'remark',
+    'metode pembayaran',
+    'transaksi',
   ]);
+  const methodCol = findCol(['metode pembayaran', 'metode', 'method']);
+  const refCol = findCol(['id transaksi', 'no reff', 'ref']);
+  const statusCol = findCol(['status']);
   const amountCol = findCol(['nominal', 'jumlah', 'amount', 'nilai', 'total']);
   const debitCol = findCol(['debit', 'keluar', 'pengeluaran', 'debet']);
   const creditCol = findCol(['kredit', 'credit', 'masuk', 'pemasukan']);
@@ -122,8 +126,22 @@ export function parseStatementCsv(csvText: string): ParsedStatementRow[] {
     const cols = splitCsvLine(lines[i], delimiter);
     if (cols.length < 2) continue;
 
-    const description =
+    if (statusCol >= 0) {
+      const statusVal = (cols[statusCol] ?? '').toLowerCase();
+      if (/\b(gagal|failed|batal|cancelled|expired|kadaluarsa)\b/.test(statusVal)) {
+        continue;
+      }
+    }
+
+    const baseDesc =
       (descCol >= 0 ? cols[descCol] : cols[1])?.trim() || 'Mutasi Rekening';
+    const methodPart =
+      methodCol >= 0 && methodCol !== descCol && cols[methodCol]?.trim()
+        ? ` (${cols[methodCol].trim()})`
+        : '';
+    const refPart =
+      refCol >= 0 && cols[refCol]?.trim() ? ` [${cols[refCol].trim()}]` : '';
+    const description = `${baseDesc}${methodPart}${refPart}`.trim();
     const date = parseStatementDate(dateCol >= 0 ? cols[dateCol] : cols[0]);
 
     let amount = 0;
