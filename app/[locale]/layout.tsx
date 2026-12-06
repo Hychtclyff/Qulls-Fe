@@ -19,9 +19,25 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+const SITE_URL = (
+  process.env.NEXT_PUBLIC_SITE_URL || "https://qulls.my.id"
+).replace(/\/+$/, "");
+
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: "Qulls Portfolio",
   description: "Professional Portfolio of Yudriqul",
+  alternates: {
+    canonical: "/",
+    languages: {
+      en: "/en",
+      id: "/id",
+    },
+  },
+  robots: {
+    index: true,
+    follow: true,
+  },
 };
 
 // 1. Update tipe Props (params adalah Promise)
