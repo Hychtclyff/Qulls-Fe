@@ -217,6 +217,32 @@ export const financeApi = {
     return res.data.data;
   },
 
+  parseStatementPdf: async (payload: {
+    fileBase64: string;
+    sourceLabel: 'gopay' | 'bsi' | 'bank' | 'other';
+  }): Promise<{
+    rows: {
+      date: string;
+      description: string;
+      amount: number;
+      type: 'income' | 'expense' | 'transfer';
+    }[];
+    extractedChars: number;
+  }> => {
+    const res = await apiClient.post<{
+      data: {
+        rows: {
+          date: string;
+          description: string;
+          amount: number;
+          type: 'income' | 'expense' | 'transfer';
+        }[];
+        extractedChars: number;
+      };
+    }>(`${API_ENDPOINT.FINANCE}/transactions/parse-statement-pdf`, payload);
+    return res.data.data;
+  },
+
   deleteTransaction: async (id: number): Promise<{ id: number }> => {
     const res = await apiClient.delete<{ data: { id: number } }>(
       `${API_ENDPOINT.FINANCE}/transactions/${id}`,

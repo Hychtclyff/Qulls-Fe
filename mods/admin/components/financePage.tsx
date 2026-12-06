@@ -127,6 +127,7 @@ export const FinancePage = () => {
   >('gopay');
   const [importAccountId, setImportAccountId] = useState('');
   const [importRows, setImportRows] = useState<ParsedStatementRow[]>([]);
+  const [isParsingPdf, setIsParsingPdf] = useState(false);
   const TX_PAGE_SIZE = 10;
 
   // Account (Bank & E-Wallet) Form
@@ -504,6 +505,36 @@ export const FinancePage = () => {
     e.target.value = '';
     if (!file) return;
     try {
+      const isPdf =
+        file.type === 'application/pdf' ||
+        file.name.toLowerCase().endsWith('.pdf');
+
+      if (isPdf) {
+        setIsParsingPdf(true);
+        const buf = await file.arrayBuffer();
+        const bytes = new Uint8Array(buf);
+        let binary = '';
+        for (let i = 0; i < bytes.length; i += 1) {
+          binary += String.fromCharCode(bytes[i]);
+        }
+        const fileBase64 = btoa(binary);
+        const res = await financeApi.parseStatementPdf({
+          fileBase64,
+          sourceLabel: importSourceLabel,
+        });
+        if (res.rows.length === 0) {
+          toast.error(
+            'Tidak ada baris transaksi terbaca dari PDF e-Statement tersebut.',
+          );
+          return;
+        }
+        setImportRows(res.rows);
+        toast.success(
+          `${res.rows.length} baris transaksi diekstrak dari PDF ${file.name}`,
+        );
+        return;
+      }
+
       const text = await file.text();
       const parsed = parseStatementCsv(text);
       if (parsed.length === 0) {
@@ -514,8 +545,10 @@ export const FinancePage = () => {
       }
       setImportRows(parsed);
       toast.success(`${parsed.length} baris transaksi terbaca dari ${file.name}`);
-    } catch {
-      toast.error('Gagal membaca file CSV');
+    } catch (err) {
+      handleApiError(err, 'Gagal membaca file laporan');
+    } finally {
+      setIsParsingPdf(false);
     }
   };
 
@@ -1959,13 +1992,21 @@ export const FinancePage = () => {
             </div>
 
             <div className="space-y-1">
-              <label className="font-semibold text-slate-700">Pilih File CSV</label>
+              <label className="font-semibold text-slate-700">
+                Pilih File Laporan (CSV / PDF E-Statement BSI)
+              </label>
               <Input
                 type="file"
-                accept=".csv,text/csv"
+                accept=".csv,.pdf,text/csv,application/pdf"
+                disabled={isParsingPdf}
                 onChange={(e) => void handleStatementFile(e)}
                 className="cursor-pointer bg-white text-xs"
               />
+              {isParsingPdf && (
+                <p className="text-[11px] font-medium text-indigo-600">
+                  Mengekstrak mutasi dari PDF e-Statement...
+                </p>
+              )}
             </div>
 
             {importRows.length > 0 && (
