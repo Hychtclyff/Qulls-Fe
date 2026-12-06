@@ -11,6 +11,7 @@ import {
   CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  Download,
   Eye,
   FileSpreadsheet,
   Landmark,
@@ -661,6 +662,124 @@ export const FinancePage = () => {
     (currentTxPage - 1) * TX_PAGE_SIZE,
     currentTxPage * TX_PAGE_SIZE,
   );
+  const handleExportCsv = () => {
+    if (filteredTransactions.length === 0) return;
+    const esc = (v: string | number | boolean | null | undefined) => {
+      const s = String(v ?? '');
+      return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const header = [
+      'ID',
+      'Tanggal',
+      'Tipe',
+      'Pilar',
+      'Nominal',
+      'Deskripsi',
+      'Dari Akun',
+      'Ke Akun',
+      'Transfer Internal',
+    ];
+    const rows = filteredTransactions.map((tx) => {
+      const resolvedType =
+        tx.isInternalTransfer || tx.type === 'transfer' ? 'transfer' : tx.type;
+      return [
+        tx.id,
+        toLocalYmd(new Date(tx.transactionDate)),
+        resolvedType,
+        tx.pillar,
+        tx.amount,
+        tx.description,
+        tx.sourceAccount?.name ?? '',
+        tx.destAccount?.name ?? '',
+        tx.isInternalTransfer ? 'Ya' : 'Tidak',
+      ]
+        .map(esc)
+        .join(',');
+    });
+    const csv = `\uFEFF${[header.join(','), ...rows].join('\n')}`;
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `finance-export-${toLocalYmd(new Date())}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success(`${filteredTransactions.length} transaksi diexport ke CSV`);
+  };
+
+  const handleExportAnalysisMarkdown = () => {
+    if (filteredTransactions.length === 0) return;
+    let totalIncome = 0;
+    let totalExpense = 0;
+    let totalTransfer = 0;
+    const pillarTotals: Record<string, number> = {};
+
+    for (const tx of filteredTransactions) {
+      if (tx.isInternalTransfer || tx.type === 'transfer') {
+        totalTransfer += tx.amount;
+      } else if (tx.type === 'income') {
+        totalIncome += tx.amount;
+      } else {
+        totalExpense += tx.amount;
+        pillarTotals[tx.pillar] = (pillarTotals[tx.pillar] ?? 0) + tx.amount;
+      }
+    }
+
+    const lines: string[] = [
+      `# Export Analisa Keuangan (${toLocalYmd(new Date())})`,
+      '',
+      `- **Filter Tipe**: ${filterType}`,
+      `- **Rentang Tanggal**: ${filterDateFrom || '-'} s/d ${filterDateTo || '-'}`,
+      `- **Jumlah Transaksi**: ${filteredTransactions.length}`,
+      `- **Total Pemasukan**: ${formatRp(totalIncome)}`,
+      `- **Total Pengeluaran**: ${formatRp(totalExpense)}`,
+      `- **Total Transfer Internal**: ${formatRp(totalTransfer)}`,
+      `- **Net Cashflow**: ${formatRp(totalIncome - totalExpense)}`,
+      '',
+      '## Pengeluaran per Pilar Kakeibo',
+      ...Object.entries(pillarTotals).map(
+        ([pillar, amt]) => `- **${pillar}**: ${formatRp(amt)}`,
+      ),
+      '',
+      '## Saldo Rekening Saat Ini',
+      ...accounts.map(
+        (acc) => `- **${acc.name}** (${acc.provider} / ${acc.type}): ${formatRp(acc.balance)}`,
+      ),
+      '',
+      '## Daftar Transaksi',
+      '| ID | Tanggal | Tipe | Pilar | Nominal | Alur Akun | Deskripsi |',
+      '| --- | --- | --- | --- | ---: | --- | --- |',
+      ...filteredTransactions.map((tx) => {
+        const resolvedType =
+          tx.isInternalTransfer || tx.type === 'transfer' ? 'transfer' : tx.type;
+        const fromName = tx.sourceAccount?.name ?? '-';
+        const toName = tx.destAccount?.name ?? '-';
+        const flow =
+          resolvedType === 'transfer'
+            ? `${fromName} → ${toName}`
+            : resolvedType === 'income'
+              ? `→ ${toName}`
+              : `${fromName} →`;
+        const safeDesc = tx.description.replace(/\|/g, '\\|').replace(/\s+/g, ' ').trim();
+        return `| ${tx.id} | ${toLocalYmd(new Date(tx.transactionDate))} | ${resolvedType} | ${tx.pillar} | ${formatRp(tx.amount)} | ${flow} | ${safeDesc} |`;
+      }),
+      '',
+    ];
+
+    const blob = new Blob([lines.join('\n')], {
+      type: 'text/markdown;charset=utf-8;',
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `finance-analisa-${toLocalYmd(new Date())}.md`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success(
+      `${filteredTransactions.length} transaksi diexport ke Markdown untuk analisa`,
+    );
+  };
+
   const hasActiveTxFilter =
     filterType !== 'all' || Boolean(filterDateFrom) || Boolean(filterDateTo);
 
@@ -1249,6 +1368,30 @@ export const FinancePage = () => {
                   <X size={12} className="mr-1" />
                   Reset Filter
                 </Button>
+              )}
+              {filteredTransactions.length > 0 && (
+                <>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleExportCsv}
+                    className="h-8 text-xs"
+                  >
+                    <Download size={12} className="mr-1" />
+                    Export CSV
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleExportAnalysisMarkdown}
+                    className="h-8 text-xs"
+                  >
+                    <Download size={12} className="mr-1" />
+                    Export Analisa (.md)
+                  </Button>
+                </>
               )}
               {transactions.length > 0 && (
                 <Button
