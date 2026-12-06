@@ -110,6 +110,7 @@ export const FinancePage = () => {
 
   // Transaction Table Filters, Sort & Pagination
   const [filterType, setFilterType] = useState<'all' | 'expense' | 'income' | 'transfer'>('all');
+  const [filterAccountId, setFilterAccountId] = useState<string>('all');
   const [filterDateFrom, setFilterDateFrom] = useState('');
   const [filterDateTo, setFilterDateTo] = useState('');
   const [sortBy, setSortBy] = useState<
@@ -633,6 +634,15 @@ export const FinancePage = () => {
       if (filterType !== 'all' && resolvedType !== filterType) {
         return false;
       }
+      if (filterAccountId !== 'all') {
+        const targetAccId = Number(filterAccountId);
+        if (
+          tx.sourceAccountId !== targetAccId &&
+          tx.destAccountId !== targetAccId
+        ) {
+          return false;
+        }
+      }
       const txYmd = toLocalYmd(new Date(tx.transactionDate));
       if (filterDateFrom && txYmd < filterDateFrom) return false;
       if (filterDateTo && txYmd > filterDateTo) return false;
@@ -725,9 +735,16 @@ export const FinancePage = () => {
       }
     }
 
+    const selectedAccLabel =
+      filterAccountId === 'all'
+        ? 'Semua Rekening'
+        : (accounts.find((a) => String(a.id) === filterAccountId)?.name ??
+          filterAccountId);
+
     const lines: string[] = [
       `# Export Analisa Keuangan (${toLocalYmd(new Date())})`,
       '',
+      `- **Filter Rekening**: ${selectedAccLabel}`,
       `- **Filter Tipe**: ${filterType}`,
       `- **Rentang Tanggal**: ${filterDateFrom || '-'} s/d ${filterDateTo || '-'}`,
       `- **Jumlah Transaksi**: ${filteredTransactions.length}`,
@@ -781,7 +798,29 @@ export const FinancePage = () => {
   };
 
   const hasActiveTxFilter =
-    filterType !== 'all' || Boolean(filterDateFrom) || Boolean(filterDateTo);
+    filterType !== 'all' ||
+    filterAccountId !== 'all' ||
+    Boolean(filterDateFrom) ||
+    Boolean(filterDateTo);
+
+  const getAccountStats = (accId: number) => {
+    let txCount = 0;
+    let inflow = 0;
+    let outflow = 0;
+    for (const tx of transactions) {
+      const isIn = tx.destAccountId === accId;
+      const isOut = tx.sourceAccountId === accId;
+      if (isIn || isOut) txCount += 1;
+      if (isIn) inflow += tx.amount;
+      if (isOut) outflow += tx.amount;
+    }
+    return { txCount, inflow, outflow };
+  };
+
+  const selectedFilterAccount =
+    filterAccountId === 'all'
+      ? null
+      : (accounts.find((a) => String(a.id) === filterAccountId) ?? null);
 
   const applyAccountPreset = (preset: {
     type: 'bank' | 'ewallet';
@@ -1260,8 +1299,137 @@ export const FinancePage = () => {
                 )}
               </div>
             )}
-            {/* Filter Bar: Tipe & Tanggal */}
+            {/* Per-Account Quick Switcher */}
+            {accounts.length > 0 && (
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setFilterAccountId('all');
+                    setTxPage(1);
+                  }}
+                  className={`rounded-xl border px-3 py-2 text-left text-xs transition-colors ${
+                    filterAccountId === 'all'
+                      ? 'border-indigo-500 bg-indigo-50 text-indigo-800 shadow-xs'
+                      : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'
+                  }`}
+                >
+                  <div className="font-semibold">Semua Rekening</div>
+                  <div className="font-mono text-[10px] text-slate-500">
+                    {transactions.length} transaksi
+                  </div>
+                </button>
+                {accounts.map((acc) => {
+                  const stats = getAccountStats(acc.id);
+                  const active = filterAccountId === String(acc.id);
+                  return (
+                    <button
+                      key={acc.id}
+                      type="button"
+                      onClick={() => {
+                        setFilterAccountId(active ? 'all' : String(acc.id));
+                        setTxPage(1);
+                      }}
+                      className={`rounded-xl border px-3 py-2 text-left text-xs transition-colors ${
+                        active
+                          ? 'border-indigo-500 bg-indigo-50 text-indigo-900 shadow-xs'
+                          : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
+                      }`}
+                    >
+                      <div className="flex items-center gap-1.5 font-semibold">
+                        <span>{acc.name}</span>
+                        <span className="rounded bg-slate-100 px-1 py-0.5 font-mono text-[9px] uppercase text-slate-500">
+                          {acc.provider}
+                        </span>
+                      </div>
+                      <div className="mt-0.5 flex items-center gap-2 font-mono text-[10px]">
+                        <span className="font-semibold text-slate-800">
+                          {formatRp(acc.balance)}
+                        </span>
+                        <span className="text-slate-400">
+                          • {stats.txCount} tx
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Selected Account Detail Summary */}
+            {selectedFilterAccount &&
+              (() => {
+                const stats = getAccountStats(selectedFilterAccount.id);
+                return (
+                  <div className="grid grid-cols-2 gap-3 rounded-2xl border border-indigo-200 bg-indigo-50/50 p-3.5 text-xs sm:grid-cols-4">
+                    <div>
+                      <p className="text-[10px] font-semibold uppercase text-indigo-600">
+                        {selectedFilterAccount.name} ({selectedFilterAccount.provider})
+                      </p>
+                      <p className="mt-0.5 font-mono text-sm font-bold text-slate-900">
+                        {formatRp(selectedFilterAccount.balance)}
+                      </p>
+                      <p className="text-[10px] text-slate-500">Saldo saat ini</p>
+                    </div>
+                    <div>
+                      <p className="text-[10px] font-semibold uppercase text-emerald-700">
+                        Total Masuk
+                      </p>
+                      <p className="mt-0.5 font-mono text-sm font-bold text-emerald-700">
+                        +{formatRp(stats.inflow)}
+                      </p>
+                      <p className="text-[10px] text-slate-500">Income &amp; transfer masuk</p>
+                    </div>
+                    <div>
+                      <p className="text-[10px] font-semibold uppercase text-rose-700">
+                        Total Keluar
+                      </p>
+                      <p className="mt-0.5 font-mono text-sm font-bold text-rose-700">
+                        -{formatRp(stats.outflow)}
+                      </p>
+                      <p className="text-[10px] text-slate-500">Expense &amp; transfer keluar</p>
+                    </div>
+                    <div>
+                      <p className="text-[10px] font-semibold uppercase text-slate-600">
+                        Total Transaksi
+                      </p>
+                      <p className="mt-0.5 font-mono text-sm font-bold text-slate-900">
+                        {stats.txCount}
+                      </p>
+                      <p className="text-[10px] text-slate-500">
+                        {selectedFilterAccount.accountNumber || 'Tanpa no. rek'}
+                      </p>
+                    </div>
+                  </div>
+                );
+              })()}
+
+            {/* Filter Bar: Rekening, Tipe & Tanggal */}
             <div className="flex flex-wrap items-end gap-2.5 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs">
+              <div className="min-w-[165px] flex-1 space-y-1">
+                <label className="text-[11px] font-semibold text-slate-600">
+                  Filter Rekening
+                </label>
+                <Select
+                  value={filterAccountId}
+                  onValueChange={(v) => {
+                    setFilterAccountId(v);
+                    setTxPage(1);
+                  }}
+                >
+                  <SelectTrigger className="h-8 w-full border-slate-200 bg-white text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Semua Rekening</SelectItem>
+                    {accounts.map((acc) => (
+                      <SelectItem key={acc.id} value={String(acc.id)}>
+                        {acc.name} ({acc.provider})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
               <div className="min-w-[150px] flex-1 space-y-1">
                 <label className="text-[11px] font-semibold text-slate-600">
                   Filter Tipe
@@ -1359,6 +1527,7 @@ export const FinancePage = () => {
                   size="sm"
                   onClick={() => {
                     setFilterType('all');
+                    setFilterAccountId('all');
                     setFilterDateFrom('');
                     setFilterDateTo('');
                     setTxPage(1);
@@ -1786,9 +1955,43 @@ export const FinancePage = () => {
                   )}
                 </div>
 
-                <p className="mt-4 border-t border-slate-100 pt-3 font-mono text-lg font-extrabold text-slate-900">
-                  {formatRp(acc.balance)}
-                </p>
+                {(() => {
+                  const stats = getAccountStats(acc.id);
+                  return (
+                    <div className="mt-4 space-y-2.5 border-t border-slate-100 pt-3">
+                      <div className="flex items-baseline justify-between">
+                        <p className="font-mono text-lg font-extrabold text-slate-900">
+                          {formatRp(acc.balance)}
+                        </p>
+                        <span className="font-mono text-[11px] text-slate-500">
+                          {stats.txCount} transaksi
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between text-[11px]">
+                        <span className="font-mono text-emerald-700">
+                          +{formatRp(stats.inflow)}
+                        </span>
+                        <span className="font-mono text-rose-600">
+                          -{formatRp(stats.outflow)}
+                        </span>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setFilterAccountId(String(acc.id));
+                          setTxPage(1);
+                          setSubTab('transactions');
+                        }}
+                        className="h-8 w-full text-xs"
+                      >
+                        <Eye size={12} className="mr-1.5" />
+                        Lihat Detail Transaksi
+                      </Button>
+                    </div>
+                  );
+                })()}
               </div>
             ))}
           </div>
