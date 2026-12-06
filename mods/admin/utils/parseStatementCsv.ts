@@ -3,6 +3,7 @@ export interface ParsedStatementRow {
   description: string;
   amount: number;
   type: 'income' | 'expense' | 'transfer';
+  externalRef?: string | null;
   accountId?: number | null;
   accountName?: string | null;
 }
@@ -139,8 +140,9 @@ export function parseStatementCsv(csvText: string): ParsedStatementRow[] {
       methodCol >= 0 && methodCol !== descCol && cols[methodCol]?.trim()
         ? ` (${cols[methodCol].trim()})`
         : '';
-    const refPart =
-      refCol >= 0 && cols[refCol]?.trim() ? ` [${cols[refCol].trim()}]` : '';
+    const rawRef = refCol >= 0 ? cols[refCol]?.trim() : '';
+    const refPart = rawRef ? ` [${rawRef}]` : '';
+    const externalRef = rawRef ? `csv:${rawRef}` : null;
     const description = `${baseDesc}${methodPart}${refPart}`.trim();
     const date = parseStatementDate(dateCol >= 0 ? cols[dateCol] : cols[0]);
 
@@ -178,7 +180,13 @@ export function parseStatementCsv(csvText: string): ParsedStatementRow[] {
     }
 
     if (amount >= 100) {
-      rows.push({ date, description: description.slice(0, 480), amount, type });
+      rows.push({
+        date,
+        description: description.slice(0, 480),
+        amount,
+        type,
+        externalRef,
+      });
     }
   }
 

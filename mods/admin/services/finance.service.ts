@@ -198,6 +198,7 @@ export const financeApi = {
       description: string;
       amount: number;
       type: 'income' | 'expense' | 'transfer';
+      externalRef?: string | null;
       accountId?: number | null;
       pillar?: string;
     }[];
@@ -206,6 +207,8 @@ export const financeApi = {
     imported: number;
     skipped: number;
     internalTransfers: number;
+    pairedTopups: number;
+    crossSourceSkipped: number;
   }> => {
     const res = await apiClient.post<{
       data: {
@@ -213,6 +216,8 @@ export const financeApi = {
         imported: number;
         skipped: number;
         internalTransfers: number;
+        pairedTopups: number;
+        crossSourceSkipped: number;
       };
     }>(`${API_ENDPOINT.FINANCE}/transactions/import-statement`, payload);
     return res.data.data;
@@ -227,6 +232,7 @@ export const financeApi = {
       description: string;
       amount: number;
       type: 'income' | 'expense' | 'transfer';
+      externalRef?: string | null;
       accountId?: number | null;
       accountName?: string | null;
     }[];

@@ -462,9 +462,23 @@ export const FinancePage = () => {
       setImportRows([]);
       setImportParserMode(null);
       setSubTab('transactions');
-      toast.success(
-        `Import laporan selesai: ${res.imported} transaksi baru (${res.internalTransfers} transfer internal), ${res.skipped} duplikat dilewati.`,
-      );
+      const parts = [
+        `${res.imported} transaksi baru`,
+        `${res.internalTransfers} transfer internal`,
+      ];
+      if (res.pairedTopups > 0) {
+        parts.push(`${res.pairedTopups} top-up dipasangkan ke BSI Pivot`);
+      }
+      if (res.skipped > 0) {
+        parts.push(
+          `${res.skipped} duplikat dilewati${
+            res.crossSourceSkipped > 0
+              ? ` (${res.crossSourceSkipped} sudah ada dari Email)`
+              : ''
+          }`,
+        );
+      }
+      toast.success(`Import laporan selesai: ${parts.join(', ')}.`);
     },
     onError: (err) => handleApiError(err, 'Gagal mengimport laporan CSV/PDF'),
   });
