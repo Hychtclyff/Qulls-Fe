@@ -231,6 +231,7 @@ export const financeApi = {
       accountName?: string | null;
     }[];
     extractedChars: number;
+    parserMode?: 'heuristic' | 'gemini';
   }> => {
     const res = await apiClient.post<{
       data: {
@@ -239,8 +240,11 @@ export const financeApi = {
           description: string;
           amount: number;
           type: 'income' | 'expense' | 'transfer';
+          accountId?: number | null;
+          accountName?: string | null;
         }[];
         extractedChars: number;
+        parserMode?: 'heuristic' | 'gemini';
       };
     }>(`${API_ENDPOINT.FINANCE}/transactions/parse-statement-pdf`, payload);
     return res.data.data;
@@ -249,6 +253,13 @@ export const financeApi = {
   deleteTransaction: async (id: number): Promise<{ id: number }> => {
     const res = await apiClient.delete<{ data: { id: number } }>(
       `${API_ENDPOINT.FINANCE}/transactions/${id}`,
+    );
+    return res.data.data;
+  },
+
+  resetTransactions: async (): Promise<{ deletedCount: number }> => {
+    const res = await apiClient.delete<{ data: { deletedCount: number } }>(
+      `${API_ENDPOINT.FINANCE}/transactions`,
     );
     return res.data.data;
   },

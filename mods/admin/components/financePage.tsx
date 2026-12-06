@@ -91,7 +91,7 @@ function formatRp(amount: number): string {
 export const FinancePage = () => {
   const queryClient = useQueryClient();
   const [subTab, setSubTab] = useState<
-    'transactions' | 'accounts' | 'recurring' | 'wishlist'
+    'transactions' | 'accounts' | 'recurring' | 'wishlist' | 'import'
   >('transactions');
 
   // Quick Smart Input
@@ -121,13 +121,16 @@ export const FinancePage = () => {
   const [detailSourceId, setDetailSourceId] = useState('');
   const [detailDestId, setDetailDestId] = useState('');
   const [detailType, setDetailType] = useState<'expense' | 'income' | 'transfer'>('expense');
-  const [importOpen, setImportOpen] = useState(false);
   const [importSourceLabel, setImportSourceLabel] = useState<
     'gopay' | 'bsi' | 'bank' | 'other'
-  >('gopay');
+  >('bsi');
   const [importAccountId, setImportAccountId] = useState('');
   const [importRows, setImportRows] = useState<ParsedStatementRow[]>([]);
+  const [importParserMode, setImportParserMode] = useState<
+    'csv' | 'heuristic' | 'gemini' | null
+  >(null);
   const [isParsingPdf, setIsParsingPdf] = useState(false);
+  const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
   const TX_PAGE_SIZE = 10;
 
   // Account (Bank & E-Wallet) Form
@@ -325,6 +328,20 @@ export const FinancePage = () => {
     },
   });
 
+  const resetTxMutation = useMutation({
+    mutationFn: financeApi.resetTransactions,
+    onSuccess: (res) => {
+      invalidateAll();
+      resetTxForm();
+      setResetConfirmOpen(false);
+      setTxPage(1);
+      toast.success(
+        `${res.deletedCount} riwayat transaksi berhasil direset & saldo dikembalikan`,
+      );
+    },
+    onError: (err) => handleApiError(err, 'Gagal mereset riwayat transaksi'),
+  });
+
   const resetAccForm = () => {
     setEditingAcc(null);
     setAccName('');
@@ -442,13 +459,14 @@ export const FinancePage = () => {
     mutationFn: financeApi.importStatement,
     onSuccess: (res) => {
       invalidateAll();
-      setImportOpen(false);
       setImportRows([]);
+      setImportParserMode(null);
+      setSubTab('transactions');
       toast.success(
         `Import laporan selesai: ${res.imported} transaksi baru (${res.internalTransfers} transfer internal), ${res.skipped} duplikat dilewati.`,
       );
     },
-    onError: (err) => handleApiError(err, 'Gagal mengimport laporan CSV'),
+    onError: (err) => handleApiError(err, 'Gagal mengimport laporan CSV/PDF'),
   });
 
   const openDetailModal = (tx: FinanceTransactionDTO) => {
@@ -529,8 +547,9 @@ export const FinancePage = () => {
           return;
         }
         setImportRows(res.rows);
+        setImportParserMode(res.parserMode ?? 'heuristic');
         toast.success(
-          `${res.rows.length} baris transaksi diekstrak dari PDF ${file.name}`,
+          `${res.rows.length} baris transaksi diekstrak dari PDF ${file.name} (${res.parserMode === 'gemini' ? 'Gemini AI' : 'Mapping Lokal'})`,
         );
         return;
       }
@@ -544,6 +563,7 @@ export const FinancePage = () => {
         return;
       }
       setImportRows(parsed);
+      setImportParserMode('csv');
       toast.success(`${parsed.length} baris transaksi terbaca dari ${file.name}`);
     } catch (err) {
       handleApiError(err, 'Gagal membaca file laporan');
@@ -834,15 +854,12 @@ export const FinancePage = () => {
                 size="sm"
                 variant="outline"
                 onClick={() => {
-                  if (!importAccountId && accounts[0]) {
-                    setImportAccountId(String(accounts[0].id));
-                  }
-                  setImportOpen(true);
+                  setSubTab('import');
                 }}
                 className="h-8 gap-1.5 bg-white text-xs text-indigo-700 hover:bg-indigo-50"
               >
                 <FileSpreadsheet size={13} />
-                Import Laporan (CSV)
+                Import Laporan (CSV/PDF)
               </Button>
             </div>
           </div>
@@ -877,6 +894,7 @@ export const FinancePage = () => {
             { id: 'accounts', label: `Rekening & E-Wallet (${accounts.length})`, icon: Landmark },
             { id: 'recurring', label: `Tagihan Rutin (${recurrings.length})`, icon: CalendarClock },
             { id: 'wishlist', label: `Wishlist (${wishlists.length})`, icon: ShoppingBag },
+            { id: 'import', label: `Import Laporan (${importRows.length})`, icon: FileSpreadsheet },
           ] as const
         ).map((item) => (
           <button
@@ -1215,7 +1233,19 @@ export const FinancePage = () => {
                   className="h-8 text-xs"
                 >
                   <X size={12} className="mr-1" />
-                  Reset
+                  Reset Filter
+                </Button>
+              )}
+              {transactions.length > 0 && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setResetConfirmOpen(true)}
+                  className="h-8 border-rose-200 bg-rose-50/60 text-xs text-rose-600 hover:bg-rose-100 hover:text-rose-700"
+                >
+                  <Trash2 size={12} className="mr-1" />
+                  Reset Transaksi
                 </Button>
               )}
             </div>
@@ -1796,6 +1826,262 @@ export const FinancePage = () => {
         </div>
       )}
 
+      {/* Tab 5: Full-Width Import Laporan Mutasi (CSV / PDF E-Statement) */}
+      {subTab === 'import' && (
+        <div className="space-y-4">
+          <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="flex items-center gap-2 text-base font-bold text-slate-900">
+                  <FileSpreadsheet size={18} className="text-indigo-600" />
+                  Import Laporan Mutasi (GoPay / BSI / Bank CSV &amp; PDF e-Statement)
+                </h3>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  Upload file CSV atau PDF e-Statement. Anda dapat meninjau, mengubah tipe/rekening tiap baris, atau menghapus baris sebelum disimpan.
+                </p>
+              </div>
+              {importParserMode && (
+                <Badge className="bg-indigo-100 font-mono text-[11px] text-indigo-800 hover:bg-indigo-100">
+                  {importParserMode === 'gemini'
+                    ? 'Ekstraksi Gemini AI'
+                    : importParserMode === 'heuristic'
+                      ? 'Mapping PDF Lokal (0 Token AI)'
+                      : 'Parser CSV Lokal'}
+                </Badge>
+              )}
+            </div>
+
+            <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-3">
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-slate-700">
+                  Sumber Laporan
+                </label>
+                <Select
+                  value={importSourceLabel}
+                  onValueChange={(v) =>
+                    setImportSourceLabel(v as 'gopay' | 'bsi' | 'bank' | 'other')
+                  }
+                >
+                  <SelectTrigger className="h-9 w-full bg-white text-xs">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="bsi">Bank BSI</SelectItem>
+                    <SelectItem value="gopay">GoPay</SelectItem>
+                    <SelectItem value="bank">Bank Lainnya</SelectItem>
+                    <SelectItem value="other">Lainnya</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-slate-700">
+                  Rekening / E-Wallet (Default / Fallback)
+                </label>
+                <Select
+                  value={importAccountId || '__auto__'}
+                  onValueChange={(v) =>
+                    setImportAccountId(v === '__auto__' ? '' : v)
+                  }
+                >
+                  <SelectTrigger className="h-9 w-full bg-white text-xs">
+                    <SelectValue placeholder="Deteksi Otomatis Multi-Rekening" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="__auto__">
+                      Deteksi Otomatis Multi-Rekening
+                    </SelectItem>
+                    {accounts.map((acc) => (
+                      <SelectItem key={acc.id} value={String(acc.id)}>
+                        {acc.name} ({acc.provider})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-semibold text-slate-700">
+                  Pilih File (CSV / PDF E-Statement)
+                </label>
+                <Input
+                  type="file"
+                  accept=".csv,.pdf,text/csv,application/pdf"
+                  disabled={isParsingPdf}
+                  onChange={(e) => void handleStatementFile(e)}
+                  className="cursor-pointer bg-white text-xs"
+                />
+              </div>
+            </div>
+
+            {isParsingPdf && (
+              <p className="mt-3 text-xs font-medium text-indigo-600">
+                Mengekstrak mutasi dari PDF e-Statement...
+              </p>
+            )}
+          </div>
+
+          {importRows.length > 0 && (
+            <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-50 px-4 py-3">
+                <span className="text-xs font-bold text-slate-800">
+                  Pratinjau Lengkap ({importRows.length} transaksi terbaca)
+                </span>
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setImportRows([]);
+                      setImportParserMode(null);
+                    }}
+                    className="h-8 text-xs"
+                  >
+                    Bersihkan
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={
+                      importStatementMutation.isPending ||
+                      importRows.length === 0 ||
+                      (!importAccountId && importRows.every((r) => !r.accountId))
+                    }
+                    onClick={() =>
+                      importStatementMutation.mutate({
+                        accountId: importAccountId ? Number(importAccountId) : null,
+                        sourceLabel: importSourceLabel,
+                        rows: importRows,
+                      })
+                    }
+                    className="h-8 bg-indigo-600 text-xs hover:bg-indigo-700"
+                  >
+                    <Upload size={13} className="mr-1.5" />
+                    {importStatementMutation.isPending
+                      ? 'Mengimport...'
+                      : `Import ${importRows.length} Transaksi`}
+                  </Button>
+                </div>
+              </div>
+
+              <div className="max-h-[460px] overflow-x-auto overflow-y-auto">
+                <table className="w-full text-left text-xs">
+                  <thead className="sticky top-0 z-10 border-b border-slate-200 bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+                    <tr>
+                      <th className="px-4 py-2.5">#</th>
+                      <th className="px-4 py-2.5">Tanggal</th>
+                      <th className="px-4 py-2.5">Keterangan</th>
+                      <th className="px-4 py-2.5">Tipe</th>
+                      <th className="px-4 py-2.5">Rekening</th>
+                      <th className="px-4 py-2.5 text-right">Nominal</th>
+                      <th className="px-4 py-2.5 text-right">Hapus</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {importRows.map((row, idx) => (
+                      <tr key={`${row.date}-${row.amount}-${idx}`} className="hover:bg-slate-50/70">
+                        <td className="px-4 py-2 font-mono text-[11px] text-slate-400">
+                          {idx + 1}
+                        </td>
+                        <td className="whitespace-nowrap px-4 py-2 font-mono text-slate-600">
+                          {row.date}
+                        </td>
+                        <td className="max-w-md px-4 py-2">
+                          <p className="truncate font-medium text-slate-900" title={row.description}>
+                            {row.description}
+                          </p>
+                        </td>
+                        <td className="px-4 py-2">
+                          <Select
+                            value={row.type}
+                            onValueChange={(v) =>
+                              setImportRows((prev) =>
+                                prev.map((item, i) =>
+                                  i === idx
+                                    ? {
+                                        ...item,
+                                        type: v as 'income' | 'expense' | 'transfer',
+                                      }
+                                    : item,
+                                ),
+                              )
+                            }
+                          >
+                            <SelectTrigger className="h-7 w-28 bg-white text-[11px]">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="expense">Keluar</SelectItem>
+                              <SelectItem value="income">Masuk</SelectItem>
+                              <SelectItem value="transfer">Transfer</SelectItem>
+                            </SelectContent>
+                          </Select>
+                        </td>
+                        <td className="px-4 py-2">
+                          <Select
+                            value={row.accountId ? String(row.accountId) : '__default__'}
+                            onValueChange={(v) => {
+                              const accId = v === '__default__' ? null : Number(v);
+                              const accName =
+                                accounts.find((a) => a.id === accId)?.name ?? null;
+                              setImportRows((prev) =>
+                                prev.map((item, i) =>
+                                  i === idx
+                                    ? { ...item, accountId: accId, accountName: accName }
+                                    : item,
+                                ),
+                              );
+                            }}
+                          >
+                            <SelectTrigger className="h-7 w-40 bg-white text-[11px]">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="__default__">Default</SelectItem>
+                              {accounts.map((acc) => (
+                                <SelectItem key={acc.id} value={String(acc.id)}>
+                                  {acc.name}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </td>
+                        <td
+                          className={`whitespace-nowrap px-4 py-2 text-right font-mono font-bold ${
+                            row.type === 'income'
+                              ? 'text-emerald-600'
+                              : row.type === 'transfer'
+                                ? 'text-blue-600'
+                                : 'text-rose-600'
+                          }`}
+                        >
+                          {row.type === 'income' ? '+' : row.type === 'transfer' ? '⇄ ' : '-'}
+                          {formatRp(row.amount)}
+                        </td>
+                        <td className="px-4 py-2 text-right">
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() =>
+                              setImportRows((prev) => prev.filter((_, i) => i !== idx))
+                            }
+                            className="h-7 px-1.5 text-red-500 hover:bg-red-50"
+                          >
+                            <Trash2 size={13} />
+                          </Button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Dialog Detail Transaksi & Ubah Rekening Tujuan */}
       <Dialog open={Boolean(detailTx)} onOpenChange={(open) => !open && setDetailTx(null)}>
         <DialogContent className="max-w-md">
@@ -1933,147 +2219,36 @@ export const FinancePage = () => {
         </DialogContent>
       </Dialog>
 
-      {/* Dialog Import Laporan Mutasi GoPay / BSI / Bank (CSV) */}
-      <Dialog open={importOpen} onOpenChange={setImportOpen}>
-        <DialogContent className="max-w-lg">
+      {/* Dialog Konfirmasi Reset Semua Transaksi */}
+      <Dialog open={resetConfirmOpen} onOpenChange={setResetConfirmOpen}>
+        <DialogContent className="max-w-sm">
           <DialogHeader>
-            <DialogTitle className="flex items-center gap-2 text-base">
-              <FileSpreadsheet size={18} className="text-indigo-600" />
-              Import Laporan Mutasi (GoPay / BSI / Bank CSV)
+            <DialogTitle className="text-base text-rose-600">
+              Reset Semua Riwayat Transaksi?
             </DialogTitle>
             <DialogDescription className="text-xs">
-              Upload file CSV hasil download laporan dari GoPay, BSI, atau mutasi bank. Duplikat otomatis dilewati.
+              Tindakan ini akan menghapus seluruh {transactions.length} riwayat transaksi dan mengembalikan saldo setiap rekening/e-wallet ke kondisi sebelum transaksi tercatat.
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-3 text-xs">
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <div className="space-y-1">
-                <label className="font-semibold text-slate-700">Sumber Laporan</label>
-                <Select
-                  value={importSourceLabel}
-                  onValueChange={(v) =>
-                    setImportSourceLabel(v as 'gopay' | 'bsi' | 'bank' | 'other')
-                  }
-                >
-                  <SelectTrigger className="h-9 w-full bg-white text-xs">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="gopay">GoPay</SelectItem>
-                    <SelectItem value="bsi">Bank BSI</SelectItem>
-                    <SelectItem value="bank">Bank Lainnya</SelectItem>
-                    <SelectItem value="other">Lainnya</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-1">
-                <label className="font-semibold text-slate-700">
-                  Rekening / E-Wallet (Default / Fallback)
-                </label>
-                <Select
-                  value={importAccountId || '__auto__'}
-                  onValueChange={(v) =>
-                    setImportAccountId(v === '__auto__' ? '' : v)
-                  }
-                >
-                  <SelectTrigger className="h-9 w-full bg-white text-xs">
-                    <SelectValue placeholder="Deteksi Otomatis Multi-Rekening" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="__auto__">
-                      Deteksi Otomatis Multi-Rekening
-                    </SelectItem>
-                    {accounts.map((acc) => (
-                      <SelectItem key={acc.id} value={String(acc.id)}>
-                        {acc.name} ({acc.provider})
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            <div className="space-y-1">
-              <label className="font-semibold text-slate-700">
-                Pilih File Laporan (CSV / PDF E-Statement BSI)
-              </label>
-              <Input
-                type="file"
-                accept=".csv,.pdf,text/csv,application/pdf"
-                disabled={isParsingPdf}
-                onChange={(e) => void handleStatementFile(e)}
-                className="cursor-pointer bg-white text-xs"
-              />
-              {isParsingPdf && (
-                <p className="text-[11px] font-medium text-indigo-600">
-                  Mengekstrak mutasi dari PDF e-Statement...
-                </p>
-              )}
-            </div>
-
-            {importRows.length > 0 && (
-              <div className="space-y-1.5 rounded-xl border border-slate-200 bg-slate-50 p-3">
-                <p className="font-semibold text-slate-800">
-                  Pratinjau ({importRows.length} transaksi terbaca, menampilkan 5 pertama):
-                </p>
-                <ul className="space-y-1 text-[11px] text-slate-600">
-                  {importRows.slice(0, 5).map((row, idx) => (
-                    <li
-                      key={`${row.date}-${row.amount}-${idx}`}
-                      className="flex justify-between gap-2 border-b border-slate-200/70 pb-1 last:border-0"
-                    >
-                      <span className="truncate">
-                        [{row.date}]
-                        {row.accountName ? ` [${row.accountName}]` : ''} {row.description}
-                      </span>
-                      <span
-                        className={`shrink-0 font-mono font-bold ${
-                          row.type === 'income'
-                            ? 'text-emerald-600'
-                            : 'text-rose-600'
-                        }`}
-                      >
-                        {row.type === 'income' ? '+' : '-'}
-                        {formatRp(row.amount)}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-
-            <div className="flex justify-end gap-2 pt-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setImportOpen(false)}
-              >
-                Tutup
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                disabled={
-                  importStatementMutation.isPending ||
-                  importRows.length === 0 ||
-                  (!importAccountId && importRows.every((r) => !r.accountId))
-                }
-                onClick={() =>
-                  importStatementMutation.mutate({
-                    accountId: importAccountId ? Number(importAccountId) : null,
-                    sourceLabel: importSourceLabel,
-                    rows: importRows,
-                  })
-                }
-                className="bg-indigo-600 hover:bg-indigo-700"
-              >
-                <Upload size={13} className="mr-1.5" />
-                {importStatementMutation.isPending
-                  ? 'Mengimport...'
-                  : `Import ${importRows.length} Transaksi`}
-              </Button>
-            </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setResetConfirmOpen(false)}
+            >
+              Batal
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              disabled={resetTxMutation.isPending}
+              onClick={() => resetTxMutation.mutate()}
+              className="bg-rose-600 text-white hover:bg-rose-700"
+            >
+              <Trash2 size={13} className="mr-1.5" />
+              {resetTxMutation.isPending ? 'Mereset...' : 'Ya, Reset Semua'}
+            </Button>
           </div>
         </DialogContent>
       </Dialog>
