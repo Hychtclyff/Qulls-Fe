@@ -191,13 +191,14 @@ export const financeApi = {
   },
 
   importStatement: async (payload: {
-    accountId: number;
+    accountId?: number | null;
     sourceLabel: 'gopay' | 'bsi' | 'bank' | 'other';
     rows: {
       date: string;
       description: string;
       amount: number;
       type: 'income' | 'expense' | 'transfer';
+      accountId?: number | null;
       pillar?: string;
     }[];
   }): Promise<{
@@ -226,6 +227,8 @@ export const financeApi = {
       description: string;
       amount: number;
       type: 'income' | 'expense' | 'transfer';
+      accountId?: number | null;
+      accountName?: string | null;
     }[];
     extractedChars: number;
   }> => {

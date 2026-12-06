@@ -3,6 +3,8 @@ export interface ParsedStatementRow {
   description: string;
   amount: number;
   type: 'income' | 'expense' | 'transfer';
+  accountId?: number | null;
+  accountName?: string | null;
 }
 
 function splitCsvLine(line: string, delimiter: string): string[] {

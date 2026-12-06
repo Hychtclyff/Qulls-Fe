@@ -1968,19 +1968,21 @@ export const FinancePage = () => {
               </div>
               <div className="space-y-1">
                 <label className="font-semibold text-slate-700">
-                  Rekening / E-Wallet Terkait
+                  Rekening / E-Wallet (Default / Fallback)
                 </label>
                 <Select
-                  value={importAccountId || '__none__'}
+                  value={importAccountId || '__auto__'}
                   onValueChange={(v) =>
-                    setImportAccountId(v === '__none__' ? '' : v)
+                    setImportAccountId(v === '__auto__' ? '' : v)
                   }
                 >
                   <SelectTrigger className="h-9 w-full bg-white text-xs">
-                    <SelectValue placeholder="-- Pilih Akun --" />
+                    <SelectValue placeholder="Deteksi Otomatis Multi-Rekening" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="__none__">-- Pilih Akun --</SelectItem>
+                    <SelectItem value="__auto__">
+                      Deteksi Otomatis Multi-Rekening
+                    </SelectItem>
                     {accounts.map((acc) => (
                       <SelectItem key={acc.id} value={String(acc.id)}>
                         {acc.name} ({acc.provider})
@@ -2021,7 +2023,8 @@ export const FinancePage = () => {
                       className="flex justify-between gap-2 border-b border-slate-200/70 pb-1 last:border-0"
                     >
                       <span className="truncate">
-                        [{row.date}] {row.description}
+                        [{row.date}]
+                        {row.accountName ? ` [${row.accountName}]` : ''} {row.description}
                       </span>
                       <span
                         className={`shrink-0 font-mono font-bold ${
@@ -2053,12 +2056,12 @@ export const FinancePage = () => {
                 size="sm"
                 disabled={
                   importStatementMutation.isPending ||
-                  !importAccountId ||
-                  importRows.length === 0
+                  importRows.length === 0 ||
+                  (!importAccountId && importRows.every((r) => !r.accountId))
                 }
                 onClick={() =>
                   importStatementMutation.mutate({
-                    accountId: Number(importAccountId),
+                    accountId: importAccountId ? Number(importAccountId) : null,
                     sourceLabel: importSourceLabel,
                     rows: importRows,
                   })
