@@ -800,12 +800,29 @@ export const FinancePage = () => {
 
             <div className="space-y-1">
               <label className="text-xs font-semibold text-slate-700">Tanggal</label>
-              <Input
-                type="date"
-                value={txDate}
-                onChange={(e) => setTxDate(e.target.value)}
-                required
-              />
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="h-9 w-full justify-start gap-2 border-slate-200 bg-white px-3 text-left text-xs font-normal text-slate-700"
+                  >
+                    <CalendarIcon size={13} className="text-slate-400" />
+                    {txDate
+                      ? formatShortDate(new Date(`${txDate}T12:00:00`))
+                      : 'Pilih tanggal'}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0" align="start">
+                  <Calendar
+                    mode="single"
+                    selected={txDate ? new Date(`${txDate}T12:00:00`) : undefined}
+                    onSelect={(date) => {
+                      if (date) setTxDate(toLocalYmd(date));
+                    }}
+                  />
+                </PopoverContent>
+              </Popover>
             </div>
 
             <div className="space-y-1">
@@ -944,33 +961,49 @@ export const FinancePage = () => {
                   </SelectContent>
                 </Select>
               </div>
-              <div className="min-w-[135px] space-y-1">
+              <div className="min-w-[220px] flex-1 space-y-1">
                 <label className="text-[11px] font-semibold text-slate-600">
-                  Dari Tanggal
+                  Rentang Tanggal
                 </label>
-                <Input
-                  type="date"
-                  value={filterDateFrom}
-                  onChange={(e) => {
-                    setFilterDateFrom(e.target.value);
-                    setTxPage(1);
-                  }}
-                  className="h-8 text-xs"
-                />
-              </div>
-              <div className="min-w-[135px] space-y-1">
-                <label className="text-[11px] font-semibold text-slate-600">
-                  Sampai Tanggal
-                </label>
-                <Input
-                  type="date"
-                  value={filterDateTo}
-                  onChange={(e) => {
-                    setFilterDateTo(e.target.value);
-                    setTxPage(1);
-                  }}
-                  className="h-8 text-xs"
-                />
+                <Popover>
+                  <PopoverTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="h-8 w-full justify-start gap-1.5 border-slate-200 bg-white px-2.5 text-left text-xs font-normal text-slate-700"
+                    >
+                      <CalendarIcon size={13} className="text-indigo-600" />
+                      {filterDateFrom && filterDateTo
+                        ? `${formatShortDate(new Date(`${filterDateFrom}T12:00:00`))} – ${formatShortDate(new Date(`${filterDateTo}T12:00:00`))}`
+                        : filterDateFrom
+                          ? `Mulai ${formatShortDate(new Date(`${filterDateFrom}T12:00:00`))}`
+                          : 'Semua Tanggal'}
+                    </Button>
+                  </PopoverTrigger>
+                  <PopoverContent className="w-auto p-0" align="end">
+                    <Calendar
+                      mode="range"
+                      selected={
+                        filterDateFrom
+                          ? {
+                              from: new Date(`${filterDateFrom}T12:00:00`),
+                              to: filterDateTo
+                                ? new Date(`${filterDateTo}T12:00:00`)
+                                : undefined,
+                            }
+                          : undefined
+                      }
+                      onSelect={(range) => {
+                        setFilterDateFrom(
+                          range?.from ? toLocalYmd(range.from) : '',
+                        );
+                        setFilterDateTo(range?.to ? toLocalYmd(range.to) : '');
+                        setTxPage(1);
+                      }}
+                      numberOfMonths={2}
+                    />
+                  </PopoverContent>
+                </Popover>
               </div>
               {hasActiveTxFilter && (
                 <Button
