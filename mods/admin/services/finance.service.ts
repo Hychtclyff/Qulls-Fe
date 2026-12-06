@@ -190,6 +190,33 @@ export const financeApi = {
     return res.data.data;
   },
 
+  importStatement: async (payload: {
+    accountId: number;
+    sourceLabel: 'gopay' | 'bsi' | 'bank' | 'other';
+    rows: {
+      date: string;
+      description: string;
+      amount: number;
+      type: 'income' | 'expense' | 'transfer';
+      pillar?: string;
+    }[];
+  }): Promise<{
+    totalRows: number;
+    imported: number;
+    skipped: number;
+    internalTransfers: number;
+  }> => {
+    const res = await apiClient.post<{
+      data: {
+        totalRows: number;
+        imported: number;
+        skipped: number;
+        internalTransfers: number;
+      };
+    }>(`${API_ENDPOINT.FINANCE}/transactions/import-statement`, payload);
+    return res.data.data;
+  },
+
   deleteTransaction: async (id: number): Promise<{ id: number }> => {
     const res = await apiClient.delete<{ data: { id: number } }>(
       `${API_ENDPOINT.FINANCE}/transactions/${id}`,
