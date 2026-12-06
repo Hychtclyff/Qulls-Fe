@@ -132,6 +132,7 @@ export const FinancePage = () => {
     'csv' | 'heuristic' | 'gemini' | null
   >(null);
   const [isParsingPdf, setIsParsingPdf] = useState(false);
+  const [parsingProgress, setParsingProgress] = useState<string>('');
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
   const TX_PAGE_SIZE = 10;
 
@@ -535,56 +536,85 @@ export const FinancePage = () => {
   };
 
   const handleStatementFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+    const files = Array.from(e.target.files ?? []);
     e.target.value = '';
-    if (!file) return;
+    if (files.length === 0) return;
+
+    setIsParsingPdf(true);
+    const allRows: ParsedStatementRow[] = [];
+    let lastMode: 'heuristic' | 'gemini' | 'csv' | null = null;
+    let okCount = 0;
+    const emptyFiles: string[] = [];
+
     try {
-      const isPdf =
-        file.type === 'application/pdf' ||
-        file.name.toLowerCase().endsWith('.pdf');
-
-      if (isPdf) {
-        setIsParsingPdf(true);
-        const buf = await file.arrayBuffer();
-        const bytes = new Uint8Array(buf);
-        let binary = '';
-        for (let i = 0; i < bytes.length; i += 1) {
-          binary += String.fromCharCode(bytes[i]);
-        }
-        const fileBase64 = btoa(binary);
-        const res = await financeApi.parseStatementPdf({
-          fileBase64,
-          sourceLabel: importSourceLabel,
-        });
-        if (res.rows.length === 0) {
-          toast.error(
-            'Tidak ada baris transaksi terbaca dari PDF e-Statement tersebut.',
-          );
-          return;
-        }
-        setImportRows(res.rows);
-        setImportParserMode(res.parserMode ?? 'heuristic');
-        toast.success(
-          `${res.rows.length} baris transaksi diekstrak dari PDF ${file.name} (${res.parserMode === 'gemini' ? 'Gemini AI' : 'Mapping Lokal'})`,
+      for (let idx = 0; idx < files.length; idx += 1) {
+        const file = files[idx]!;
+        setParsingProgress(
+          `Memproses file ${idx + 1}/${files.length}: ${file.name}...`,
         );
-        return;
+
+        const isPdf =
+          file.type === 'application/pdf' ||
+          file.name.toLowerCase().endsWith('.pdf');
+
+        if (isPdf) {
+          const buf = await file.arrayBuffer();
+          const bytes = new Uint8Array(buf);
+          let binary = '';
+          for (let i = 0; i < bytes.length; i += 1) {
+            binary += String.fromCharCode(bytes[i]);
+          }
+          const fileBase64 = btoa(binary);
+          const res = await financeApi.parseStatementPdf({
+            fileBase64,
+            sourceLabel: importSourceLabel,
+          });
+          if (res.rows.length === 0) {
+            emptyFiles.push(file.name);
+            continue;
+          }
+          allRows.push(...res.rows);
+          lastMode = res.parserMode ?? 'heuristic';
+          okCount += 1;
+        } else {
+          const text = await file.text();
+          const parsed = parseStatementCsv(text);
+          if (parsed.length === 0) {
+            emptyFiles.push(file.name);
+            continue;
+          }
+          allRows.push(...parsed);
+          lastMode = 'csv';
+          okCount += 1;
+        }
       }
 
-      const text = await file.text();
-      const parsed = parseStatementCsv(text);
-      if (parsed.length === 0) {
+      if (allRows.length === 0) {
         toast.error(
-          'Tidak ada baris transaksi valid ditemukan di file CSV tersebut.',
+          'Tidak ada baris transaksi terbaca dari file laporan yang dipilih.',
         );
         return;
       }
-      setImportRows(parsed);
-      setImportParserMode('csv');
-      toast.success(`${parsed.length} baris transaksi terbaca dari ${file.name}`);
+
+      setImportRows(allRows);
+      setImportParserMode(lastMode);
+      const modeLabel =
+        lastMode === 'gemini'
+          ? 'Gemini AI'
+          : lastMode === 'csv'
+            ? 'CSV'
+            : 'Mapping Lokal';
+      toast.success(
+        `${allRows.length} baris transaksi terbaca dari ${okCount} file (${modeLabel})`,
+      );
+      if (emptyFiles.length > 0) {
+        toast.warning(`Tidak ada transaksi terbaca di: ${emptyFiles.join(', ')}`);
+      }
     } catch (err) {
       handleApiError(err, 'Gagal membaca file laporan');
     } finally {
       setIsParsingPdf(false);
+      setParsingProgress('');
     }
   };
 
@@ -2262,10 +2292,11 @@ export const FinancePage = () => {
 
               <div className="space-y-1">
                 <label className="text-xs font-semibold text-slate-700">
-                  Pilih File (CSV / PDF E-Statement)
+                  Pilih File (Bisa Banyak CSV / PDF Sekaligus)
                 </label>
                 <Input
                   type="file"
+                  multiple
                   accept=".csv,.pdf,text/csv,application/pdf"
                   disabled={isParsingPdf}
                   onChange={(e) => void handleStatementFile(e)}
@@ -2276,7 +2307,7 @@ export const FinancePage = () => {
 
             {isParsingPdf && (
               <p className="mt-3 text-xs font-medium text-indigo-600">
-                Mengekstrak mutasi dari PDF e-Statement...
+                {parsingProgress || 'Mengekstrak mutasi dari PDF e-Statement...'}
               </p>
             )}
           </div>
