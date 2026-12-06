@@ -56,6 +56,26 @@ export interface FinanceRecurringDTO {
   account?: { id: number; name: string; provider: string } | null;
 }
 
+export interface AnalyzeInternalTransfersDTO {
+  scanned: number;
+  convertedCount: number;
+  converted: {
+    id: number;
+    description: string;
+    amount: number;
+    fromAccount: string;
+    toAccount: string;
+  }[];
+  potentialPairsCount: number;
+  potentialPairs: {
+    expenseId: number;
+    incomeId: number;
+    amount: number;
+    expenseDesc: string;
+    incomeDesc: string;
+  }[];
+}
+
 export const financeApi = {
   getSummary: async (): Promise<FinanceSummaryDTO> => {
     const res = await apiClient.get<{ data: FinanceSummaryDTO }>(
@@ -82,6 +102,25 @@ export const financeApi = {
   }): Promise<FinanceAccountDTO> => {
     const res = await apiClient.post<{ data: FinanceAccountDTO }>(
       `${API_ENDPOINT.FINANCE}/accounts`,
+      payload,
+    );
+    return res.data.data;
+  },
+
+  updateAccount: async (
+    id: number,
+    payload: {
+      name?: string;
+      type?: 'bank' | 'ewallet' | 'cash';
+      provider?: string;
+      accountNumber?: string | null;
+      aliases?: string[];
+      balance?: number;
+      isDefault?: boolean;
+    },
+  ): Promise<FinanceAccountDTO> => {
+    const res = await apiClient.patch<{ data: FinanceAccountDTO }>(
+      `${API_ENDPOINT.FINANCE}/accounts/${id}`,
       payload,
     );
     return res.data.data;
@@ -140,6 +179,13 @@ export const financeApi = {
     const res = await apiClient.post<{ data: FinanceTransactionDTO }>(
       `${API_ENDPOINT.FINANCE}/transactions/quick-parse`,
       { text },
+    );
+    return res.data.data;
+  },
+
+  analyzeInternalTransfers: async (): Promise<AnalyzeInternalTransfersDTO> => {
+    const res = await apiClient.post<{ data: AnalyzeInternalTransfersDTO }>(
+      `${API_ENDPOINT.FINANCE}/transactions/analyze-internal`,
     );
     return res.data.data;
   },

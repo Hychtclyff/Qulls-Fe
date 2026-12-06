@@ -16,6 +16,7 @@ import {
   Pencil,
   Plus,
   RefreshCw,
+  ScanSearch,
   ShoppingBag,
   Sparkles,
   Trash2,
@@ -45,6 +46,8 @@ import {
 import { handleApiError } from '@/common/utils/error-handler';
 import {
   financeApi,
+  type AnalyzeInternalTransfersDTO,
+  type FinanceAccountDTO,
   type FinanceTransactionDTO,
 } from '../services/finance.service';
 
@@ -95,9 +98,12 @@ export const FinancePage = () => {
   const [filterDateFrom, setFilterDateFrom] = useState('');
   const [filterDateTo, setFilterDateTo] = useState('');
   const [txPage, setTxPage] = useState(1);
+  const [analysisResult, setAnalysisResult] =
+    useState<AnalyzeInternalTransfersDTO | null>(null);
   const TX_PAGE_SIZE = 10;
 
   // Account (Bank & E-Wallet) Form
+  const [editingAcc, setEditingAcc] = useState<FinanceAccountDTO | null>(null);
   const [accName, setAccName] = useState('');
   const [accType, setAccType] = useState<'bank' | 'ewallet' | 'cash'>('ewallet');
   const [accProvider, setAccProvider] = useState('');
@@ -171,6 +177,28 @@ export const FinancePage = () => {
       );
     },
     onError: () => toast.error('Gagal memproses kalimat transaksi'),
+  });
+
+  const analyzeInternalMutation = useMutation({
+    mutationFn: financeApi.analyzeInternalTransfers,
+    onSuccess: (res) => {
+      invalidateAll();
+      setAnalysisResult(res);
+      if (res.convertedCount > 0) {
+        toast.success(
+          `Analisis ${res.scanned} transaksi: ${res.convertedCount} terdeteksi & diubah ke Transfer Internal Netral`,
+        );
+      } else if (res.potentialPairsCount > 0) {
+        toast.info(
+          `Analisis ${res.scanned} transaksi: ditemukan ${res.potentialPairsCount} pasang transaksi berpotensi transfer antar rekening sendiri`,
+        );
+      } else {
+        toast.success(
+          `Analisis ${res.scanned} transaksi selesai: tidak ada indikasi transfer ke rekening/e-wallet sendiri yang terlewat`,
+        );
+      }
+    },
+    onError: (err) => handleApiError(err, 'Gagal menganalisis transaksi database'),
   });
 
   const syncEmailMutation = useMutation({
@@ -269,24 +297,63 @@ export const FinancePage = () => {
     },
   });
 
+  const resetAccForm = () => {
+    setEditingAcc(null);
+    setAccName('');
+    setAccType('ewallet');
+    setAccProvider('');
+    setAccNumber('');
+    setAccAliases('');
+    setAccBalance('');
+  };
+
+  const startEditAcc = (acc: FinanceAccountDTO) => {
+    setEditingAcc(acc);
+    setAccType(
+      acc.type === 'bank' || acc.type === 'ewallet' || acc.type === 'cash'
+        ? acc.type
+        : 'ewallet',
+    );
+    setAccName(acc.name);
+    setAccProvider(acc.provider);
+    setAccNumber(acc.accountNumber ?? '');
+    setAccAliases(acc.aliases.join(', '));
+    setAccBalance(String(acc.balance));
+  };
+
   const createAccMutation = useMutation({
     mutationFn: financeApi.createAccount,
     onSuccess: () => {
       invalidateAll();
-      setAccName('');
-      setAccProvider('');
-      setAccNumber('');
-      setAccAliases('');
-      setAccBalance('');
-      toast.success('Rekening / E-Wallet tersimpan');
+      resetAccForm();
+      toast.success('Rekening / E-Wallet tersimpan (alias otomatis aktif)');
     },
     onError: () => toast.error('Gagal menyimpan rekening'),
   });
 
-  const deleteAccMutation = useMutation({
-    mutationFn: financeApi.deleteAccount,
+  const updateAccMutation = useMutation({
+    mutationFn: ({
+      id,
+      payload,
+    }: {
+      id: number;
+      payload: Parameters<typeof financeApi.updateAccount>[1];
+    }) => financeApi.updateAccount(id, payload),
     onSuccess: () => {
       invalidateAll();
+      resetAccForm();
+      toast.success('Rekening / E-Wallet berhasil diperbarui');
+    },
+    onError: () => toast.error('Gagal memperbarui rekening'),
+  });
+
+  const deleteAccMutation = useMutation({
+    mutationFn: financeApi.deleteAccount,
+    onSuccess: (_res, deletedId) => {
+      invalidateAll();
+      if (editingAcc?.id === deletedId) {
+        resetAccForm();
+      }
       toast.success('Rekening dihapus');
     },
   });
@@ -406,10 +473,27 @@ export const FinancePage = () => {
   const hasActiveTxFilter =
     filterType !== 'all' || Boolean(filterDateFrom) || Boolean(filterDateTo);
 
+  const applyAccountPreset = (preset: {
+    type: 'bank' | 'ewallet';
+    provider: string;
+    aliases: string[];
+  }) => {
+    setAccType(preset.type);
+    setAccProvider(preset.provider);
+    if (!accName.trim()) {
+      setAccName(`${preset.provider} Pribadi`);
+    }
+    const existing = accAliases
+      .split(',')
+      .map((s) => s.trim().toLowerCase())
+      .filter(Boolean);
+    setAccAliases(Array.from(new Set([...existing, ...preset.aliases])).join(', '));
+  };
+
   const handleAccSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!accName.trim() || !accProvider.trim()) return;
-    createAccMutation.mutate({
+    const payload = {
       name: accName.trim(),
       type: accType,
       provider: accProvider.trim(),
@@ -419,7 +503,12 @@ export const FinancePage = () => {
         .map((s) => s.trim())
         .filter(Boolean),
       balance: Number(accBalance) || 0,
-    });
+    };
+    if (editingAcc) {
+      updateAccMutation.mutate({ id: editingAcc.id, payload });
+    } else {
+      createAccMutation.mutate(payload);
+    }
   };
 
   return (
@@ -565,6 +654,23 @@ export const FinancePage = () => {
                   <Mail size={13} />
                 )}
                 {syncEmailMutation.isPending ? 'Mengecek Email...' : 'Cek Email Transaksi'}
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={analyzeInternalMutation.isPending}
+                onClick={() => analyzeInternalMutation.mutate()}
+                className="h-8 gap-1.5 bg-white text-xs text-blue-700 hover:bg-blue-50"
+              >
+                {analyzeInternalMutation.isPending ? (
+                  <RefreshCw size={13} className="animate-spin" />
+                ) : (
+                  <ScanSearch size={13} />
+                )}
+                {analyzeInternalMutation.isPending
+                  ? 'Menganalisis DB...'
+                  : 'Analisis DB (Transfer Sendiri)'}
               </Button>
             </div>
           </div>
@@ -777,6 +883,43 @@ export const FinancePage = () => {
           </form>
 
           <div className="space-y-3 lg:col-span-8">
+            {analysisResult && (
+              <div className="rounded-2xl border border-blue-200 bg-blue-50/70 p-3.5 text-xs text-slate-700">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="font-bold text-blue-900">
+                    Hasil Analisis DB ({analysisResult.scanned} transaksi diperiksa):{' '}
+                    {analysisResult.convertedCount} dikonversi otomatis,{' '}
+                    {analysisResult.potentialPairsCount} indikasi pasangan nominal sama
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => setAnalysisResult(null)}
+                    className="rounded p-0.5 text-slate-400 hover:text-slate-700"
+                    aria-label="Tutup hasil analisis"
+                  >
+                    <X size={14} />
+                  </button>
+                </div>
+                {analysisResult.converted.length > 0 && (
+                  <ul className="mt-2 list-disc space-y-0.5 pl-4 text-[11px] text-blue-800">
+                    {analysisResult.converted.map((c) => (
+                      <li key={c.id}>
+                        <span className="font-semibold">{c.description}</span> ({formatRp(c.amount)}): {c.fromAccount} → {c.toAccount}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {analysisResult.potentialPairs.length > 0 && (
+                  <ul className="mt-2 list-disc space-y-0.5 pl-4 text-[11px] text-amber-800">
+                    {analysisResult.potentialPairs.map((p) => (
+                      <li key={`${p.expenseId}-${p.incomeId}`}>
+                        Indikasi pasangan {formatRp(p.amount)}: #{p.expenseId} ({p.expenseDesc}) ↔ #{p.incomeId} ({p.incomeDesc})
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
             {/* Filter Bar: Tipe & Tanggal */}
             <div className="flex flex-wrap items-end gap-2.5 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-xs">
               <div className="min-w-[150px] flex-1 space-y-1">
@@ -1014,9 +1157,62 @@ export const FinancePage = () => {
             onSubmit={handleAccSubmit}
             className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs lg:col-span-4"
           >
-            <h3 className="text-sm font-bold text-slate-900">
-              Tambah Rekening / E-Wallet
-            </h3>
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-sm font-bold text-slate-900">
+                {editingAcc
+                  ? `Edit: ${editingAcc.name}`
+                  : 'Tambah Rekening / E-Wallet'}
+              </h3>
+              {editingAcc && (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={resetAccForm}
+                  className="h-7 px-2 text-xs text-slate-500 hover:text-slate-900"
+                >
+                  <X size={13} className="mr-1" />
+                  Batal
+                </Button>
+              )}
+            </div>
+
+            <div className="space-y-1.5">
+              <p className="text-[11px] font-semibold text-slate-500">
+                Preset Otomatis (klik untuk isi cepat)
+              </p>
+              <div className="flex flex-wrap gap-1">
+                {(
+                  [
+                    { type: 'ewallet', provider: 'GoPay', aliases: ['gopay', 'go-pay', 'gopay customer'] },
+                    { type: 'ewallet', provider: 'DANA', aliases: ['dana', 'saldo dana'] },
+                    { type: 'ewallet', provider: 'OVO', aliases: ['ovo', 'ovo cash'] },
+                    { type: 'ewallet', provider: 'ShopeePay', aliases: ['shopeepay', 'shopee pay', 'spay'] },
+                    { type: 'bank', provider: 'BCA', aliases: ['bca', 'bank bca', 'mbca'] },
+                    { type: 'bank', provider: 'Mandiri', aliases: ['mandiri', 'bank mandiri', 'livin'] },
+                    { type: 'bank', provider: 'BRI', aliases: ['bri', 'bank bri', 'brimo'] },
+                    { type: 'bank', provider: 'BNI', aliases: ['bni', 'bank bni', 'wondr'] },
+                    { type: 'bank', provider: 'SeaBank', aliases: ['seabank', 'sea bank'] },
+                    { type: 'bank', provider: 'Jago', aliases: ['jago', 'bank jago'] },
+                  ] as const
+                ).map((preset) => (
+                  <button
+                    key={preset.provider}
+                    type="button"
+                    onClick={() =>
+                      applyAccountPreset({
+                        type: preset.type,
+                        provider: preset.provider,
+                        aliases: [...preset.aliases],
+                      })
+                    }
+                    className="rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-[10px] font-semibold text-slate-600 transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700"
+                  >
+                    {preset.provider}
+                  </button>
+                ))}
+              </div>
+            </div>
             <div className="space-y-1">
               <label className="text-xs font-semibold text-slate-700">Tipe</label>
               <Select
@@ -1079,11 +1275,15 @@ export const FinancePage = () => {
             </div>
             <Button
               type="submit"
-              disabled={createAccMutation.isPending}
+              disabled={createAccMutation.isPending || updateAccMutation.isPending}
               className="w-full bg-indigo-600 hover:bg-indigo-700"
             >
-              <Plus size={14} className="mr-1.5" />
-              Simpan Akun
+              {editingAcc ? (
+                <CheckCircle2 size={14} className="mr-1.5" />
+              ) : (
+                <Plus size={14} className="mr-1.5" />
+              )}
+              {editingAcc ? 'Simpan Perubahan' : 'Simpan Akun'}
             </Button>
           </form>
 
@@ -1091,7 +1291,11 @@ export const FinancePage = () => {
             {accounts.map((acc) => (
               <div
                 key={acc.id}
-                className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-xs"
+                className={`flex flex-col justify-between rounded-2xl border bg-white p-5 shadow-xs ${
+                  editingAcc?.id === acc.id
+                    ? 'border-indigo-400 ring-1 ring-indigo-200'
+                    : 'border-slate-200'
+                }`}
               >
                 <div>
                   <div className="flex items-start justify-between">
@@ -1108,14 +1312,28 @@ export const FinancePage = () => {
                         </p>
                       )}
                     </div>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => deleteAccMutation.mutate(acc.id)}
-                      className="text-red-500 hover:bg-red-50"
-                    >
-                      <Trash2 size={14} />
-                    </Button>
+                    <div className="flex items-center gap-1">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        title="Edit Akun"
+                        onClick={() => startEditAcc(acc)}
+                        className="text-indigo-600 hover:bg-indigo-50"
+                      >
+                        <Pencil size={14} />
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        title="Hapus Akun"
+                        onClick={() => deleteAccMutation.mutate(acc.id)}
+                        className="text-red-500 hover:bg-red-50"
+                      >
+                        <Trash2 size={14} />
+                      </Button>
+                    </div>
                   </div>
 
                   {acc.aliases.length > 0 && (
