@@ -6,6 +6,7 @@ import type { DateRange } from 'react-day-picker';
 import {
   ArrowLeftRight,
   Banknote,
+  BarChart3,
   Calendar as CalendarIcon,
   CalendarClock,
   CheckCircle2,
@@ -65,6 +66,7 @@ import {
   parseStatementCsv,
   type ParsedStatementRow,
 } from '../utils/parseStatementCsv';
+import { FinanceInsightsPanel } from './shared/financeInsightsPanel';
 
 function toLocalYmd(date: Date): string {
   const y = date.getFullYear();
@@ -92,7 +94,7 @@ function formatRp(amount: number): string {
 export const FinancePage = () => {
   const queryClient = useQueryClient();
   const [subTab, setSubTab] = useState<
-    'transactions' | 'accounts' | 'recurring' | 'wishlist' | 'import'
+    'transactions' | 'insights' | 'accounts' | 'recurring' | 'wishlist' | 'import'
   >('transactions');
 
   // Quick Smart Input
@@ -1093,6 +1095,7 @@ export const FinancePage = () => {
         {(
           [
             { id: 'transactions', label: 'Transaksi & Transfer', icon: Banknote },
+            { id: 'insights', label: 'Analitik & Insight', icon: BarChart3 },
             { id: 'accounts', label: `Rekening & E-Wallet (${accounts.length})`, icon: Landmark },
             { id: 'recurring', label: `Tagihan Rutin (${recurrings.length})`, icon: CalendarClock },
             { id: 'wishlist', label: `Wishlist (${wishlists.length})`, icon: ShoppingBag },
@@ -1785,7 +1788,16 @@ export const FinancePage = () => {
         </div>
       )}
 
-      {/* Tab 2: Owned Bank Accounts & E-Wallets */}
+      {/* Tab 2: Analitik & Insight Harian */}
+      {subTab === 'insights' && (
+        <FinanceInsightsPanel
+          transactions={transactions}
+          accounts={accounts}
+          totalBalance={summary?.totalBalance ?? 0}
+        />
+      )}
+
+      {/* Tab 3: Owned Bank Accounts & E-Wallets */}
       {subTab === 'accounts' && (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           <form
