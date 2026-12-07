@@ -526,8 +526,8 @@ export const FinanceInsightsPanel = ({
       {/* Main Visualizations Grid */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         {/* Daily Spending Trend Chart */}
-        <div className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-5 shadow-xs lg:col-span-7">
-          <div>
+        <div className="flex flex-col rounded-2xl border border-slate-200 bg-white p-5 shadow-xs lg:col-span-7">
+          <div className="flex flex-1 flex-col">
             <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
               <div>
                 <h4 className="text-sm font-bold text-slate-900">
@@ -554,11 +554,11 @@ export const FinanceInsightsPanel = ({
             </div>
 
             {dailySeries.length === 0 ? (
-              <div className="flex min-h-[260px] items-center justify-center text-xs text-slate-400">
+              <div className="flex min-h-[240px] flex-1 items-center justify-center text-xs text-slate-400">
                 Tidak ada data transaksi pada periode terpilih.
               </div>
             ) : (
-              <div className="flex min-h-[260px] gap-2 pt-3">
+              <div className="flex min-h-[240px] flex-1 gap-2 pt-3">
                 {/* Y-Axis Scale */}
                 <div className="flex w-11 shrink-0 flex-col justify-between pb-5 text-right font-mono text-[10px] text-slate-400">
                   <span>{formatCompactRp(maxDailyExpense)}</span>
@@ -566,94 +566,96 @@ export const FinanceInsightsPanel = ({
                   <span>0</span>
                 </div>
 
-                {/* Chart Plot + X-Axis */}
-                <div className="relative flex flex-1 flex-col overflow-hidden">
-                  <div className="relative flex flex-1 items-end gap-1 overflow-x-auto border-b border-slate-200">
-                    {/* Subtle Horizontal Gridlines */}
-                    <div className="pointer-events-none absolute inset-x-0 top-0 border-t border-slate-100" />
-                    <div className="pointer-events-none absolute inset-x-0 top-1/2 border-t border-slate-100" />
+                {/* Chart Plot + X-Axis (shared scroll container so bars & labels stay aligned) */}
+                <div className="relative flex flex-1 flex-col overflow-x-auto">
+                  <div className="relative flex min-w-full flex-1 flex-col">
+                    <div className="relative flex flex-1 items-end gap-1 border-b border-slate-200">
+                      {/* Subtle Horizontal Gridlines */}
+                      <div className="pointer-events-none absolute inset-x-0 top-0 border-t border-slate-100" />
+                      <div className="pointer-events-none absolute inset-x-0 top-1/2 border-t border-slate-100" />
 
-                    {/* Average Threshold Line with Inline Label */}
-                    {avgDailyExpense > 0 && (
-                      <div
-                        className="pointer-events-none absolute inset-x-0 z-10 border-t border-dashed border-rose-400"
-                        style={{ bottom: `${Math.min(96, Math.max(4, avgLinePct))}%` }}
-                      >
-                        <span className="absolute right-0 -top-4 rounded bg-rose-50 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-rose-600 ring-1 ring-rose-200">
-                          Rata-rata: {formatCompactRp(avgDailyExpense)}
-                        </span>
-                      </div>
-                    )}
-
-                    {dailySeries.map((day) => {
-                      const pct = Math.max(
-                        day.expense > 0 ? 5 : 2,
-                        Math.round((day.expense / maxDailyExpense) * 100),
-                      );
-                      const isSelected = selectedDay === day.ymd;
-                      const isAboveAvg =
-                        day.expense > avgDailyExpense && avgDailyExpense > 0;
-                      return (
-                        <Tooltip key={day.ymd}>
-                          <TooltipTrigger asChild>
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setSelectedDay(isSelected ? null : day.ymd)
-                              }
-                              className="group relative flex h-full min-w-[14px] flex-1 items-end justify-center"
-                            >
-                              <div
-                                className={`w-full max-w-[26px] rounded-t-md transition-all ${
-                                  isSelected
-                                    ? 'bg-slate-900 ring-2 ring-indigo-300'
-                                    : isAboveAvg
-                                      ? 'bg-rose-400 group-hover:bg-rose-500'
-                                      : day.expense > 0
-                                        ? 'bg-indigo-500 group-hover:bg-indigo-600'
-                                        : 'bg-slate-100'
-                                }`}
-                                style={{ height: `${pct}%` }}
-                              />
-                            </button>
-                          </TooltipTrigger>
-                          <TooltipContent side="top" className="space-y-0.5 text-xs">
-                            <p className="font-semibold">
-                              {day.label} ({day.ymd})
-                            </p>
-                            <p className="font-mono">{formatRp(day.expense)}</p>
-                            <p className="text-[10px] opacity-80">
-                              {day.count} transaksi
-                            </p>
-                          </TooltipContent>
-                        </Tooltip>
-                      );
-                    })}
-                  </div>
-
-                  {/* X-Axis Labels */}
-                  <div className="mt-1.5 flex items-center gap-1">
-                    {dailySeries.map((day) => {
-                      const isSelected = selectedDay === day.ymd;
-                      const showLabel =
-                        dailySeries.length <= 14 ||
-                        day.ymd.endsWith('01') ||
-                        day.ymd.endsWith('10') ||
-                        day.ymd.endsWith('20') ||
-                        isSelected;
-                      return (
-                        <span
-                          key={`lbl-${day.ymd}`}
-                          className={`min-w-[14px] flex-1 truncate text-center text-[9px] leading-none ${
-                            isSelected
-                              ? 'font-bold text-indigo-700'
-                              : 'text-slate-400'
-                          }`}
+                      {/* Average Threshold Line with Inline Label */}
+                      {avgDailyExpense > 0 && (
+                        <div
+                          className="pointer-events-none absolute inset-x-0 z-10 border-t border-dashed border-rose-400"
+                          style={{ bottom: `${Math.min(96, Math.max(4, avgLinePct))}%` }}
                         >
-                          {showLabel ? day.label : '\u00A0'}
-                        </span>
-                      );
-                    })}
+                          <span className="absolute right-0 -top-4 rounded bg-rose-50 px-1.5 py-0.5 font-mono text-[9px] font-semibold text-rose-600 ring-1 ring-rose-200">
+                            Rata-rata: {formatCompactRp(avgDailyExpense)}
+                          </span>
+                        </div>
+                      )}
+
+                      {dailySeries.map((day) => {
+                        const pct = Math.max(
+                          day.expense > 0 ? 5 : 2,
+                          Math.round((day.expense / maxDailyExpense) * 100),
+                        );
+                        const isSelected = selectedDay === day.ymd;
+                        const isAboveAvg =
+                          day.expense > avgDailyExpense && avgDailyExpense > 0;
+                        return (
+                          <Tooltip key={day.ymd}>
+                            <TooltipTrigger asChild>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setSelectedDay(isSelected ? null : day.ymd)
+                                }
+                                className="group relative flex h-full min-w-[14px] flex-1 items-end justify-center"
+                              >
+                                <div
+                                  className={`w-full max-w-[26px] rounded-t-md transition-all ${
+                                    isSelected
+                                      ? 'bg-slate-900 ring-2 ring-indigo-300'
+                                      : isAboveAvg
+                                        ? 'bg-rose-400 group-hover:bg-rose-500'
+                                        : day.expense > 0
+                                          ? 'bg-indigo-500 group-hover:bg-indigo-600'
+                                          : 'bg-slate-100'
+                                  }`}
+                                  style={{ height: `${pct}%` }}
+                                />
+                              </button>
+                            </TooltipTrigger>
+                            <TooltipContent side="top" className="space-y-0.5 text-xs">
+                              <p className="font-semibold">
+                                {day.label} ({day.ymd})
+                              </p>
+                              <p className="font-mono">{formatRp(day.expense)}</p>
+                              <p className="text-[10px] opacity-80">
+                                {day.count} transaksi
+                              </p>
+                            </TooltipContent>
+                          </Tooltip>
+                        );
+                      })}
+                    </div>
+
+                    {/* X-Axis Labels */}
+                    <div className="mt-1.5 flex shrink-0 items-center gap-1">
+                      {dailySeries.map((day) => {
+                        const isSelected = selectedDay === day.ymd;
+                        const showLabel =
+                          dailySeries.length <= 14 ||
+                          day.ymd.endsWith('01') ||
+                          day.ymd.endsWith('10') ||
+                          day.ymd.endsWith('20') ||
+                          isSelected;
+                        return (
+                          <span
+                            key={`lbl-${day.ymd}`}
+                            className={`min-w-[14px] flex-1 truncate text-center text-[9px] leading-none ${
+                              isSelected
+                                ? 'font-bold text-indigo-700'
+                                : 'text-slate-400'
+                            }`}
+                          >
+                            {showLabel ? day.label : '\u00A0'}
+                          </span>
+                        );
+                      })}
+                    </div>
                   </div>
                 </div>
               </div>
