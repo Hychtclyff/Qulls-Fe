@@ -33,6 +33,12 @@ import {
 import { toast } from 'sonner';
 import { Badge } from '@/common/components/public/ui/badge';
 import { Button } from '@/common/components/public/ui/button';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/common/components/public/ui/tooltip';
 import { Calendar } from '@/common/components/public/ui/calendar';
 import { CurrencyInput } from '@/common/components/public/ui/currency-input';
 import {
@@ -897,7 +903,8 @@ export const FinancePage = () => {
   };
 
   return (
-    <div className="space-y-6">
+    <TooltipProvider delayDuration={150}>
+      <div className="space-y-6">
       {/* Kakeibo Summary KPIs */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs">
@@ -1690,46 +1697,62 @@ export const FinancePage = () => {
                           </td>
                           <td className="whitespace-nowrap px-4 py-3 text-right">
                             <div className="inline-flex items-center gap-0.5">
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                title="Detail & Ubah Rekening"
-                                onClick={() => openDetailModal(tx)}
-                                className="h-7 px-1.5 text-slate-600 hover:bg-slate-100"
-                              >
-                                <Eye size={13} />
-                              </Button>
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                title="Jadikan Tagihan Rutin"
-                                onClick={() => handleConvertToRecurring(tx)}
-                                className="h-7 px-1.5 text-amber-600 hover:bg-amber-50"
-                              >
-                                <CalendarClock size={13} />
-                              </Button>
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                title="Edit Transaksi"
-                                onClick={() => startEditTx(tx)}
-                                className="h-7 px-1.5 text-indigo-600 hover:bg-indigo-50"
-                              >
-                                <Pencil size={13} />
-                              </Button>
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                title="Hapus Transaksi"
-                                onClick={() => deleteTxMutation.mutate(tx.id)}
-                                className="h-7 px-1.5 text-red-500 hover:bg-red-50"
-                              >
-                                <Trash2 size={13} />
-                              </Button>
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => openDetailModal(tx)}
+                                    className="h-7 px-1.5 text-slate-600 hover:bg-slate-100"
+                                  >
+                                    <Eye size={13} />
+                                  </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>Detail &amp; Ubah Rekening</TooltipContent>
+                              </Tooltip>
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => handleConvertToRecurring(tx)}
+                                    className="h-7 px-1.5 text-amber-600 hover:bg-amber-50"
+                                  >
+                                    <CalendarClock size={13} />
+                                  </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>Jadikan Tagihan Rutin</TooltipContent>
+                              </Tooltip>
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => startEditTx(tx)}
+                                    className="h-7 px-1.5 text-indigo-600 hover:bg-indigo-50"
+                                  >
+                                    <Pencil size={13} />
+                                  </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>Edit Transaksi</TooltipContent>
+                              </Tooltip>
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => deleteTxMutation.mutate(tx.id)}
+                                    className="h-7 px-1.5 text-red-500 hover:bg-red-50"
+                                  >
+                                    <Trash2 size={13} />
+                                  </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>Hapus Transaksi</TooltipContent>
+                              </Tooltip>
                             </div>
                           </td>
                         </tr>
@@ -1990,26 +2013,34 @@ export const FinancePage = () => {
                       )}
                     </div>
                     <div className="flex items-center gap-1">
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        title="Edit Akun"
-                        onClick={() => startEditAcc(acc)}
-                        className="text-indigo-600 hover:bg-indigo-50"
-                      >
-                        <Pencil size={14} />
-                      </Button>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        title="Hapus Akun"
-                        onClick={() => deleteAccMutation.mutate(acc.id)}
-                        className="text-red-500 hover:bg-red-50"
-                      >
-                        <Trash2 size={14} />
-                      </Button>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => startEditAcc(acc)}
+                            className="text-indigo-600 hover:bg-indigo-50"
+                          >
+                            <Pencil size={14} />
+                          </Button>
+                        </TooltipTrigger>
+                        <TooltipContent>Edit Akun</TooltipContent>
+                      </Tooltip>
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => deleteAccMutation.mutate(acc.id)}
+                            className="text-red-500 hover:bg-red-50"
+                          >
+                            <Trash2 size={14} />
+                          </Button>
+                        </TooltipTrigger>
+                        <TooltipContent>Hapus Akun</TooltipContent>
+                      </Tooltip>
                     </div>
                   </div>
 
@@ -2440,9 +2471,16 @@ export const FinancePage = () => {
                           {row.date}
                         </td>
                         <td className="max-w-md px-4 py-2">
-                          <p className="truncate font-medium text-slate-900" title={row.description}>
-                            {row.description}
-                          </p>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <p className="truncate font-medium text-slate-900">
+                                {row.description}
+                              </p>
+                            </TooltipTrigger>
+                            <TooltipContent className="max-w-sm break-words">
+                              {row.description}
+                            </TooltipContent>
+                          </Tooltip>
                         </td>
                         <td className="px-4 py-2">
                           <Select
@@ -2705,5 +2743,6 @@ export const FinancePage = () => {
         </DialogContent>
       </Dialog>
     </div>
+    </TooltipProvider>
   );
 };

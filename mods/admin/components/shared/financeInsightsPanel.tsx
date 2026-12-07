@@ -11,6 +11,7 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import { Badge } from '@/common/components/public/ui/badge';
+import { Button } from '@/common/components/public/ui/button';
 import {
   Select,
   SelectContent,
@@ -18,6 +19,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/common/components/public/ui/select';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/common/components/public/ui/tooltip';
 import type {
   FinanceAccountDTO,
   FinanceTransactionDTO,
@@ -384,7 +391,8 @@ export const FinanceInsightsPanel = ({
       : 0;
 
   return (
-    <div className="space-y-6">
+    <TooltipProvider delayDuration={100}>
+      <div className="space-y-6">
       {/* Control Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
         <div>
@@ -563,39 +571,50 @@ export const FinanceInsightsPanel = ({
                   const isSelected = selectedDay === day.ymd;
                   const isAboveAvg = day.expense > avgDailyExpense && avgDailyExpense > 0;
                   return (
-                    <button
-                      key={day.ymd}
-                      type="button"
-                      onClick={() =>
-                        setSelectedDay(isSelected ? null : day.ymd)
-                      }
-                      title={`${day.label}: ${formatRp(day.expense)} (${day.count} transaksi)`}
-                      className="group relative flex h-full min-w-[14px] flex-1 flex-col items-center"
-                    >
-                      <div className="flex w-full flex-1 items-end justify-center">
-                        <div
-                          className={`w-full max-w-[26px] rounded-t-md transition-all ${
+                    <Tooltip key={day.ymd}>
+                      <TooltipTrigger asChild>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setSelectedDay(isSelected ? null : day.ymd)
+                          }
+                          className="group relative flex h-full min-w-[14px] flex-1 flex-col items-center"
+                        >
+                          <div className="flex w-full flex-1 items-end justify-center">
+                            <div
+                              className={`w-full max-w-[26px] rounded-t-md transition-all ${
+                                isSelected
+                                  ? 'bg-slate-900 ring-2 ring-indigo-300'
+                                  : isAboveAvg
+                                    ? 'bg-rose-400 group-hover:bg-rose-500'
+                                    : day.expense > 0
+                                      ? 'bg-indigo-500 group-hover:bg-indigo-600'
+                                      : 'bg-slate-100'
+                              }`}
+                              style={{ height: `${pct}%` }}
+                            />
+                          </div>
+                          <span className="mt-1.5 h-3.5 shrink-0 text-[9px] leading-none text-slate-400">
+                            {dailySeries.length <= 14 ||
+                            day.ymd.endsWith('01') ||
+                            day.ymd.endsWith('10') ||
+                            day.ymd.endsWith('20') ||
                             isSelected
-                              ? 'bg-slate-900 ring-2 ring-indigo-300'
-                              : isAboveAvg
-                                ? 'bg-rose-400 group-hover:bg-rose-500'
-                                : day.expense > 0
-                                  ? 'bg-indigo-500 group-hover:bg-indigo-600'
-                                  : 'bg-slate-100'
-                          }`}
-                          style={{ height: `${pct}%` }}
-                        />
-                      </div>
-                      <span className="mt-1.5 h-3.5 shrink-0 text-[9px] leading-none text-slate-400">
-                        {dailySeries.length <= 14 ||
-                        day.ymd.endsWith('01') ||
-                        day.ymd.endsWith('10') ||
-                        day.ymd.endsWith('20') ||
-                        isSelected
-                          ? day.label.split(' ')[0]
-                          : '\u00A0'}
-                      </span>
-                    </button>
+                              ? day.label.split(' ')[0]
+                              : '\u00A0'}
+                          </span>
+                        </button>
+                      </TooltipTrigger>
+                      <TooltipContent side="top" className="space-y-0.5 text-xs">
+                        <p className="font-semibold">
+                          {day.label} ({day.ymd})
+                        </p>
+                        <p className="font-mono">{formatRp(day.expense)}</p>
+                        <p className="text-[10px] opacity-80">
+                          {day.count} transaksi
+                        </p>
+                      </TooltipContent>
+                    </Tooltip>
                   );
                 })}
               </div>
@@ -679,16 +698,18 @@ export const FinanceInsightsPanel = ({
             </p>
           </div>
           {(selectedDay || selectedCategory) && (
-            <button
+            <Button
               type="button"
+              variant="outline"
+              size="sm"
               onClick={() => {
                 setSelectedDay(null);
                 setSelectedCategory(null);
               }}
-              className="rounded-lg border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-600 hover:bg-slate-50"
+              className="h-8 text-xs"
             >
               Tampilkan Semua
-            </button>
+            </Button>
           )}
         </div>
 
@@ -741,5 +762,6 @@ export const FinanceInsightsPanel = ({
         )}
       </div>
     </div>
+    </TooltipProvider>
   );
 };
