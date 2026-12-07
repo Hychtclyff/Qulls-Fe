@@ -146,6 +146,7 @@ export const FinancePage = () => {
   const [accNumber, setAccNumber] = useState('');
   const [accAliases, setAccAliases] = useState('');
   const [accBalance, setAccBalance] = useState('');
+  const [accIncludeInAnalytics, setAccIncludeInAnalytics] = useState(true);
 
   // Recurring Form
   const [recName, setRecName] = useState('');
@@ -355,6 +356,7 @@ export const FinancePage = () => {
     setAccNumber('');
     setAccAliases('');
     setAccBalance('');
+    setAccIncludeInAnalytics(true);
   };
 
   const startEditAcc = (acc: FinanceAccountDTO) => {
@@ -369,6 +371,7 @@ export const FinancePage = () => {
     setAccNumber(acc.accountNumber ?? '');
     setAccAliases(acc.aliases.join(', '));
     setAccBalance(String(acc.balance));
+    setAccIncludeInAnalytics(acc.includeInAnalytics !== false);
   };
 
   const createAccMutation = useMutation({
@@ -884,6 +887,7 @@ export const FinancePage = () => {
         .map((s) => s.trim())
         .filter(Boolean),
       balance: Number(accBalance) || 0,
+      includeInAnalytics: accIncludeInAnalytics,
     };
     if (editingAcc) {
       updateAccMutation.mutate({ id: editingAcc.id, payload });
@@ -950,7 +954,7 @@ export const FinancePage = () => {
       </div>
 
       {/* 4 Pilar Kakeibo + Smart Quick Input */}
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-12">
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs lg:col-span-5">
           <h2 className="mb-3 text-xs font-bold tracking-wider text-slate-500 uppercase">
             Proporsi 4 Pilar Kakeibo
@@ -1120,7 +1124,7 @@ export const FinancePage = () => {
 
       {/* Tab 1: Transactions & Smart Transfer */}
       {subTab === 'transactions' && (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
           <form
             onSubmit={handleTxSubmit}
             className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs lg:col-span-4"
@@ -1799,7 +1803,7 @@ export const FinancePage = () => {
 
       {/* Tab 3: Owned Bank Accounts & E-Wallets */}
       {subTab === 'accounts' && (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
           <form
             onSubmit={handleAccSubmit}
             className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-xs lg:col-span-4"
@@ -1920,6 +1924,22 @@ export const FinancePage = () => {
                 placeholder="0"
               />
             </div>
+            <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs">
+              <input
+                type="checkbox"
+                checked={accIncludeInAnalytics}
+                onChange={(e) => setAccIncludeInAnalytics(e.target.checked)}
+                className="mt-0.5 h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+              />
+              <span>
+                <span className="block font-semibold text-slate-800">
+                  Sertakan dalam Perhitungan Laporan &amp; Analitik
+                </span>
+                <span className="block text-[11px] text-slate-500">
+                  Matikan untuk rekening titipan/transit (misalnya BSI-HNI) agar saldo &amp; mutasinya tidak membesarkan angka laporan pribadi.
+                </span>
+              </span>
+            </label>
             <Button
               type="submit"
               disabled={createAccMutation.isPending || updateAccMutation.isPending}
@@ -1947,9 +1967,19 @@ export const FinancePage = () => {
                 <div>
                   <div className="flex items-start justify-between">
                     <div>
-                      <Badge variant="outline" className="font-mono text-[10px] uppercase">
-                        {acc.type} • {acc.provider}
-                      </Badge>
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <Badge variant="outline" className="font-mono text-[10px] uppercase">
+                          {acc.type} • {acc.provider}
+                        </Badge>
+                        {acc.includeInAnalytics === false && (
+                          <Badge
+                            variant="outline"
+                            className="border-amber-200 bg-amber-50 text-[10px] text-amber-700"
+                          >
+                            Dikecualikan dari Laporan
+                          </Badge>
+                        )}
+                      </div>
                       <h4 className="mt-2 text-base font-bold text-slate-900">
                         {acc.name}
                       </h4>
@@ -2021,6 +2051,25 @@ export const FinancePage = () => {
                         type="button"
                         variant="outline"
                         size="sm"
+                        onClick={() =>
+                          updateAccMutation.mutate({
+                            id: acc.id,
+                            payload: {
+                              includeInAnalytics:
+                                acc.includeInAnalytics === false,
+                            },
+                          })
+                        }
+                        className="h-7 w-full text-[11px]"
+                      >
+                        {acc.includeInAnalytics === false
+                          ? 'Sertakan dalam Laporan'
+                          : 'Kecualikan dari Laporan'}
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
                         onClick={() => {
                           setFilterAccountId(String(acc.id));
                           setTxPage(1);
@@ -2042,7 +2091,7 @@ export const FinancePage = () => {
 
       {/* Tab 3: Recurring Bills */}
       {subTab === 'recurring' && (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -2149,7 +2198,7 @@ export const FinancePage = () => {
 
       {/* Tab 4: Wishlist */}
       {subTab === 'wishlist' && (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
           <form
             onSubmit={(e) => {
               e.preventDefault();

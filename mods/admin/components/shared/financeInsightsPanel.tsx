@@ -203,6 +203,10 @@ export const FinanceInsightsPanel = ({
       daySpan = now.getDate();
     }
 
+    const excludedAccountIds = new Set(
+      accounts.filter((a) => a.includeInAnalytics === false).map((a) => a.id),
+    );
+
     const nonTransfer = transactions.filter((tx) => {
       if (tx.isInternalTransfer || tx.type === 'transfer') return false;
       if (accountId !== 'all') {
@@ -210,6 +214,14 @@ export const FinanceInsightsPanel = ({
         if (tx.sourceAccountId !== target && tx.destAccountId !== target) {
           return false;
         }
+        return true;
+      }
+      // When viewing all accounts, exclude pass-through accounts marked includeInAnalytics = false
+      if (tx.type === 'income' && tx.destAccountId && excludedAccountIds.has(tx.destAccountId)) {
+        return false;
+      }
+      if (tx.type === 'expense' && tx.sourceAccountId && excludedAccountIds.has(tx.sourceAccountId)) {
+        return false;
       }
       return true;
     });
@@ -504,7 +516,7 @@ export const FinanceInsightsPanel = ({
       </div>
 
       {/* Main Visualizations Grid */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
         {/* Daily Spending Trend Chart */}
         <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs lg:col-span-7">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
@@ -542,7 +554,7 @@ export const FinanceInsightsPanel = ({
                 />
               )}
 
-              <div className="flex h-full items-end gap-1 overflow-x-auto pb-6">
+              <div className="flex h-full items-end gap-1 overflow-x-auto">
                 {dailySeries.map((day) => {
                   const pct = Math.max(
                     day.expense > 0 ? 6 : 2,
@@ -558,28 +570,30 @@ export const FinanceInsightsPanel = ({
                         setSelectedDay(isSelected ? null : day.ymd)
                       }
                       title={`${day.label}: ${formatRp(day.expense)} (${day.count} transaksi)`}
-                      className="group relative flex h-full min-w-[14px] flex-1 flex-col items-center justify-end"
+                      className="group relative flex h-full min-w-[14px] flex-1 flex-col items-center"
                     >
-                      <div
-                        className={`w-full max-w-[26px] rounded-t-md transition-all ${
-                          isSelected
-                            ? 'bg-slate-900 ring-2 ring-indigo-300'
-                            : isAboveAvg
-                              ? 'bg-rose-400 group-hover:bg-rose-500'
-                              : day.expense > 0
-                                ? 'bg-indigo-500 group-hover:bg-indigo-600'
-                                : 'bg-slate-100'
-                        }`}
-                        style={{ height: `${Math.round(pct * 0.85)}%` }}
-                      />
-                      <span className="mt-1.5 text-[9px] text-slate-400">
+                      <div className="flex w-full flex-1 items-end justify-center">
+                        <div
+                          className={`w-full max-w-[26px] rounded-t-md transition-all ${
+                            isSelected
+                              ? 'bg-slate-900 ring-2 ring-indigo-300'
+                              : isAboveAvg
+                                ? 'bg-rose-400 group-hover:bg-rose-500'
+                                : day.expense > 0
+                                  ? 'bg-indigo-500 group-hover:bg-indigo-600'
+                                  : 'bg-slate-100'
+                          }`}
+                          style={{ height: `${pct}%` }}
+                        />
+                      </div>
+                      <span className="mt-1.5 h-3.5 shrink-0 text-[9px] leading-none text-slate-400">
                         {dailySeries.length <= 14 ||
                         day.ymd.endsWith('01') ||
                         day.ymd.endsWith('10') ||
                         day.ymd.endsWith('20') ||
                         isSelected
                           ? day.label.split(' ')[0]
-                          : ''}
+                          : '\u00A0'}
                       </span>
                     </button>
                   );

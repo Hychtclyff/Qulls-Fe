@@ -9,6 +9,7 @@ export interface FinanceAccountDTO {
   aliases: string[];
   balance: number;
   isDefault: boolean;
+  includeInAnalytics: boolean;
 }
 
 export interface FinanceTransactionDTO {
@@ -99,6 +100,7 @@ export const financeApi = {
     aliases?: string[];
     balance?: number;
     isDefault?: boolean;
+    includeInAnalytics?: boolean;
   }): Promise<FinanceAccountDTO> => {
     const res = await apiClient.post<{ data: FinanceAccountDTO }>(
       `${API_ENDPOINT.FINANCE}/accounts`,
@@ -117,6 +119,7 @@ export const financeApi = {
       aliases?: string[];
       balance?: number;
       isDefault?: boolean;
+      includeInAnalytics?: boolean;
     },
   ): Promise<FinanceAccountDTO> => {
     const res = await apiClient.patch<{ data: FinanceAccountDTO }>(
